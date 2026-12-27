@@ -1,0 +1,112 @@
+{
+  "title": "Attribution",
+  "connections": "setup",
+  "sections": [
+    {
+      "title": "Shopify orders",
+      "note": "Revenue on this page is requested on a gross basis, including VAT.",
+      "type": "figures",
+      "answer": "channels",
+      "fields": [
+        { "path": "shopify.orders", "label": "All Shopify orders", "format": "count" },
+        { "path": "shopify.revenue", "label": "Shopify revenue", "format": "money" },
+        { "path": "unique_clicked.orders", "label": "Orders with ad clicks", "format": "count" }
+      ]
+    },
+    {
+      "title": "Shopify orders vs. platform attribution",
+      "note": "Orders claimed by more than one platform are counted by each, so platform conversions added together can exceed actual orders. Google Ads counts all conversions.",
+      "type": "table",
+      "answer": "channels",
+      "rows": "channels",
+      "key": "channel",
+      "fields": [
+        { "path": "channel", "label": "Channel", "format": "platform" },
+        { "path": "spend", "gap": "claim_reason", "label": "Spend", "format": "money", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } },
+        { "path": "claimed.orders", "gap": "claim_reason", "reason": "claim_reason", "label": "Platform conversions", "format": "count", "missing_by_platform": { "klaviyo": "Not an ad platform", "other": "Not an ad platform", "none": "Not an ad platform" } },
+        { "path": "claimed.revenue", "gap": "claim_reason", "reason": "claim_reason", "label": "Platform revenue", "format": "money", "missing_by_platform": { "klaviyo": "Not an ad platform", "other": "Not an ad platform", "none": "Not an ad platform" } },
+        { "path": "ratios.claimed_roas", "gap": "claim_reason", "over": "spend", "zero": "No spend", "reason": "claim_reason", "label": "Platform ROAS", "format": "ratio", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } }
+      ]
+    },
+    {
+      "title": "Attribution by channel",
+      "note": "TrackBee's attribution. Under any click, every clicked channel gets the whole order.",
+      "type": "table",
+      "answer": "channels",
+      "rows": "channels",
+      "fields": [
+        { "path": "channel", "label": "Channel", "format": "platform" },
+        { "path": "models.last_touch.orders", "label": "Orders, last click", "format": "count" },
+        { "path": "models.last_touch.revenue", "label": "Revenue, last click", "format": "money" },
+        { "path": "ratios.models.last_touch.roas", "gap": "claim_reason", "over": "spend", "zero": "No spend", "label": "ROAS, last click", "format": "ratio", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } },
+        { "path": "models.first_touch.orders", "label": "Orders, first click", "format": "count" },
+        { "path": "models.linear.orders", "label": "Orders, linear", "format": "count" },
+        { "path": "models.any_click.orders", "label": "Orders, any click", "format": "count" }
+      ]
+    },
+    {
+      "title": "Meta and Google Ads overlap (estimate)",
+      "note": "An estimate: TrackBee applies the overlap it measured on matched orders to the conversions each platform reports, so counts can include part of an order. When the reports exceed store orders, the figure for Neither is unreliable.",
+      "type": "figures",
+      "answer": "claims",
+      "fields": [
+        { "path": "overlap_on_reports.orders", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Orders", "format": "count" },
+        { "path": "overlap_on_reports.meta_reported", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Meta reports", "format": "count" },
+        { "path": "overlap_on_reports.google_reported", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Google Ads reports", "format": "count" },
+        { "path": "overlap_on_reports.both", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Both", "format": "count" },
+        { "path": "overlap_on_reports.meta_only", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Meta only", "format": "count" },
+        { "path": "overlap_on_reports.google_only", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Google Ads only", "format": "count" },
+        { "path": "overlap_on_reports.neither", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Neither", "format": "count" },
+        { "path": "overlap_on_reports.reports_exceed_orders", "reason": "overlap_on_reports.unavailable_reason", "only_when": "overlap_on_reports.available", "label": "Reports exceed store orders", "format": "yesno" }
+      ]
+    },
+    {
+      "title": "Conversion paths",
+      "note": "Tracked sources: Meta, Google Ads, TikTok, Pinterest, Microsoft Ads, Snapchat and Klaviyo.",
+      "type": "table",
+      "answer": "journeys",
+      "rows": "journeys.paths",
+      "top": { "noun": "conversion path", "by": "orders" },
+      "fields": [
+        { "path": "path", "label": "Conversion path", "format": "path", "missing": "No click" },
+        { "path": "orders", "label": "Orders", "format": "count" },
+        { "path": "revenue", "label": "Revenue", "format": "money" }
+      ]
+    },
+    {
+      "title": "Orders outside the listed paths",
+      "type": "figures",
+      "answer": "journeys",
+      "fields": [
+        { "path": "journeys.orders_not_listed", "label": "Orders on paths not listed", "format": "count" },
+        { "path": "journeys.no_click_orders_not_listed", "label": "Orders with no tracked ad click not listed", "format": "count" }
+      ]
+    },
+    {
+      "title": "Conversion funnel totals",
+      "note": "Orders here are the ones TrackBee tracked and can differ from the Shopify orders above.",
+      "type": "figures",
+      "answer": "funnel",
+      "compare": { "answer": "funnel", "label": "the 28 days before", "none_when_null": "previous", "none_text": "No comparison: the previous period starts before TrackBee began collecting." },
+      "fields": [
+        { "path": "current.total_orders", "compare_path": "previous.total_orders", "label": "Orders", "format": "count" },
+        { "path": "current.total_revenue", "compare_path": "previous.total_revenue", "label": "Revenue", "format": "cents" }
+      ]
+    },
+    {
+      "title": "Conversion funnel",
+      "note": "Changes, where shown, are against the 28 days before. Blockers, iOS or consent can hide checkouts, so more than 100% of checkouts can end in an order.",
+      "type": "table",
+      "answer": "funnel",
+      "rows": "current.funnel",
+      "key": "step",
+      "compare": { "answer": "funnel", "rows": "previous.funnel", "label": "the 28 days before", "none_when_null": "previous", "none_text": "No comparison: the previous period starts before TrackBee began collecting." },
+      "fields": [
+        { "path": "step", "label": "Step", "format": "name" },
+        { "path": "count", "label": "Count", "format": "count" },
+        { "path": "rate_from_previous", "missing": "No earlier count", "label": "Rate from previous step", "format": "share" },
+        { "path": "rate_from_top", "missing": "No page views", "label": "Rate from page views", "format": "share" }
+      ]
+    }
+  ]
+}

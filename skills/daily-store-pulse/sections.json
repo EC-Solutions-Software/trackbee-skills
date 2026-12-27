@@ -1,0 +1,126 @@
+{
+  "title": "Daily store pulse",
+  "connections": "setup",
+  "sections": [
+    {
+      "title": "Yesterday",
+      "note": "Revenue is order revenue after discounts, without tax and shipping.",
+      "type": "figures",
+      "notes_from": ["ads_campaigns"],
+      "answer": "overview_yesterday",
+      "compare": { "answer": "overview_same_weekday", "label": "the same weekday last week", "notes_from": ["ads_gap_same_weekday"], "withheld_by": { "answer": "anomalies", "path": "baseline_note", "text": "No change shown for yesterday." } },
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" },
+        { "path": "overview.marketing_efficiency_ratio", "gap": "ad_spend", "over": "overview.ad_account_spend", "zero": "No ad spend", "label": "Marketing efficiency ratio", "format": "ratio" },
+        { "path": "overview.customer_acquisition_cost", "gap": "ad_spend", "over": "overview.total_new_customer_orders", "zero": "No new customer orders", "label": "Customer acquisition cost", "format": "cents" }
+      ]
+    },
+    {
+      "title": "TrackBee's anomaly check for yesterday",
+      "type": "figures",
+      "answer": "anomalies",
+      "fields": [
+        { "path": "summary.total_anomalies", "label": "Anomalies found", "format": "count", "not_compared": "baseline_note" },
+        { "path": "baseline_days", "label": "Days of history available", "format": "count" }
+      ]
+    },
+    {
+      "title": "Unusual movements",
+      "type": "table",
+      "answer": "anomalies",
+      "rows": "anomalies",
+      "empty": "TrackBee lists no unusual movement for yesterday.",
+      "fields": [
+        { "path": "date", "label": "Date", "format": "date" },
+        { "path": "metric", "label": "Metric", "format": "name" },
+        { "path": "direction", "label": "Direction", "format": "text" },
+        { "path": "value", "label": "Value", "format": { "by": "metric", "total_revenue": "cents", "total_orders": "count", "else": "share" } },
+        { "path": "baseline_mean", "label": "Baseline average", "format": { "by": "metric", "total_revenue": "cents", "total_orders": "count", "else": "share" } }
+      ],
+      "not_compared": "baseline_note"
+    },
+    {
+      "title": "This month against last month",
+      "type": "figures",
+      "notes_from": ["ads_gap_month"],
+      "answer": "overview_month",
+      "compare": { "answer": "overview_previous_month_to_date", "label": "last month", "notes_from": ["ads_gap_previous_month_to_date"] },
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" }
+      ]
+    },
+    {
+      "title": "Month to date in full",
+      "type": "figures",
+      "notes_from": ["ads_gap_month_all"],
+      "optional": true,
+      "answer": "overview_month_all",
+      "note": "Last month is shorter than this month so far, so the comparison above stops at last month's length.",
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" }
+      ]
+    },
+    {
+      "title": "Last month in full",
+      "type": "figures",
+      "notes_from": ["ads_gap_last_month"],
+      "answer": "overview_last_month",
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" }
+      ]
+    },
+    {
+      "title": "Last 14 days",
+      "type": "table",
+      "answer": "daily",
+      "rows": "rows",
+      "fields": [
+        { "path": "date", "label": "Date", "format": "date" },
+        { "path": "total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "total_orders", "label": "Orders", "format": "count" }
+      ]
+    },
+    {
+      "title": "Campaigns yesterday",
+      "note": "Platform columns are each platform's own claim. Last click is TrackBee's attribution. Platform conversions are each platform's own count: Meta purchases, Google Ads conversions, TikTok completed payments, Pinterest checkouts. Select a column header to sort.",
+      "type": "table",
+      "answer": "ads_campaigns",
+      "unassigned": "performance_untagged_credit",
+      "rows": "performance.campaign",
+      "top": { "noun": "campaign", "by": "spend" },
+      "fields": [
+        { "path": "platform", "label": "Platform", "format": "platform" },
+        { "path": "name", "label": "Campaign", "format": "text" },
+        { "path": "spend", "gap": "spend_reason", "reason": "untagged_reason", "label": "Spend", "format": "money" },
+        { "path": "claimed.orders", "gap": "spend_reason", "reason": "untagged_reason", "label": "Platform conversions", "format": "count" },
+        { "path": "ratios.claimed_roas", "gap": "spend_reason", "over": "spend", "zero": "No spend", "reason": "untagged_reason", "label": "Platform ROAS", "format": "ratio", "plan": true },
+        { "path": "ratios.claimed_cpa", "gap": "spend_reason", "over": "claimed.orders", "zero": "No conversions", "reason": "untagged_reason", "label": "Platform CPA", "format": "money", "plan": true },
+        { "path": "ratios.models.last_touch.roas", "gap": "spend_reason", "over": "spend", "zero": "No spend", "reason": "untagged_reason", "label": "ROAS, last click", "format": "ratio", "plan": true },
+        { "path": "ratios.models.last_touch.cpa", "gap": "spend_reason", "over": "models.last_touch.orders", "zero": "No orders", "reason": "untagged_reason", "label": "CPA, last click", "format": "money", "plan": true }
+      ]
+    },
+    {
+      "title": "Meta campaigns yesterday, as Meta reports them",
+      "type": "table",
+      "optional": true,
+      "answer": "meta_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "purchase_roas", "over": "spend", "zero": "No spend", "label": "Purchase return on ad spend", "format": "ratio" },
+        { "path": "purchases", "label": "Purchases", "format": "count" },
+        { "path": "cost_per_purchase", "over": "purchases", "zero": "No purchases", "label": "Cost per purchase", "format": "ad_money" }
+      ]
+    }
+  ]
+}

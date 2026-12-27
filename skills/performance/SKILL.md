@@ -38,12 +38,14 @@ Start at campaign level to get the lay of the land, then drill into ad level for
 
 **Google Ads:**
 
-1. `tool__get_google_campaign_insights` — Campaign overview with spend, conversions, and new vs returning customer breakdown
+1. `tool__get_google_campaign_insights` — Campaign overview with spend, purchases (`purchase_conversions`, `purchase_conversions_value`), and new vs returning customer breakdown
 2. `tool__get_google_ad_insights` — Ad-level data within a specific campaign, including new vs returning customer conversions per ad
+
+**Google purchases.** For Google, purchases, purchase revenue, CPA and ROAS come only from the campaign-level purchase-only fields `purchase_conversions` and `purchase_conversions_value` (null means unavailable). `conversions`, `conversions_value`, `all_conversions` and `all_conversions_value` also count non-purchase actions such as sign-ups and add to carts: use them only when you want all conversions, and label them "all conversions (not only purchases)". `tool__get_google_ad_insights` rows have no purchase-only field, so never state purchases, CPA, revenue or ROAS for a single Google ad; say it is not available per ad.
 
 **Both platforms:**
 
-- `tool__detect_anomalies` — Spot sudden changes in performance
+Compare the same campaigns or ads over equal, complete windows using the platform figures above. Store anomalies do not measure ad-level changes.
 
 Campaign-level data is a starting point to find which campaigns to drill into. Always go to ad level for conclusions — campaign averages hide the spread across individual ads.
 
@@ -77,12 +79,12 @@ An ad with low purchases_1d_click but high purchases_28d_click has more conversi
 
 Both platforms can report new vs returning customer breakdowns, but via different mechanisms:
 
-- **Google Ads**: `new_customer_conversions` and `returning_customer_conversions` per campaign and ad (from Google's own segmentation using the TrackBee Tracking server-side new_customer tag)
+- **Google Ads**: `new_customer_conversions`, `returning_customer_conversions` and `unknown_customer_conversions` per campaign and ad (Google's own segmentation using the TrackBee Tracking server-side new_customer tag). They count the account's primary conversion actions, not only purchases, on the conversion date: call them "new-customer primary conversions".
 - **Meta**: `new_customer_purchases` and `returning_customer_purchases` per campaign and ad. The `customer_type_source` field says where they came from: `"custom_conversion"` (TrackBee's NewCustomerPurchase / ReturningCustomerPurchase events), or `"audience_segments"` — a fallback for accounts without those custom conversions, using Meta's Audience Segments breakdown (new = New Audience + Engaged Audience; returning = Existing Customers). Both fields are null when neither source is available.
 
 Report these per campaign and ad:
 
-- **New customer ratio**: new / total
+- **New customer ratio**: new / total. Meta: new purchases / purchases. Google: no ratio against purchases (different populations and date bases: primary conversions on the conversion date versus click-dated purchase-only); the share of customer types is new / (new + returning + unknown).
 - **New customer CPA**: new_customer_spend / new_customer_purchases. `new_customer_spend` is real on Meta `"audience_segments"` and, on Meta `"custom_conversion"`, allocated by the new-customer share of TOTAL purchases (spend × new / total), which leaves the unclassified share of spend unallocated. On Google it is always null: spend is click-dated and the new-customer counts are purchase-dated, so do not divide one by the other. Never total spend / new-customer count, which overstates it.
 - **New customer ROAS**: new_customer_revenue / new_customer_spend (same sourcing as CPA).
 - Guard the denominator: `new_customer_spend` can be null (no allocatable spend, or a Meta `"custom_conversion"` row with only one customer-type conversion configured) or 0 — skip the CPA/ROAS for those rows rather than dividing; don't fall back to total spend.
@@ -100,7 +102,7 @@ For ads the user is considering changing budget on, report:
 - **Net new reach** (Meta, per ad): `net_new_reach` from `tool__get_meta_ad_insights` — users reached who were NOT reached in the prior 90 days (different from the standard reach in Ads Manager) — and the net-new-reach-to-reach ratio.
 - **Net new reach** (Google, per campaign): `net_new_reach` and `unique_users` from `tool__get_google_campaign_insights`. Campaign level only, and null means Google withheld the figure, not zero.
 - **Net new reach** (TikTok, Snapchat, Pinterest, per campaign and per ad): `net_new_reach` alongside each platform's own reach metric — `reach`, `uniques` and `total_impression_user` respectively. Compare within a platform, never across.
-- **New customer trend** (Google Ads): `new_customer_conversions` alongside total conversions over the window.
+- **New customer trend** (Google Ads): `new_customer_conversions` over the window, beside the campaign's `purchase_conversions` (new-customer counts use the conversion date, `purchase_conversions` the click date, so they need not add up).
 
 Present the numbers side by side, current vs trailing baseline, and let the reader judge:
 
@@ -108,7 +110,7 @@ Present the numbers side by side, current vs trailing baseline, and let the read
 - **Frequency**: average impressions per person reached, and its trend.
 - **CPM**: its trend alongside ROAS.
 - **Net new reach** (Meta per ad, Google per campaign): `net_new_reach` and the net-new-reach-to-reach ratio, and their trend.
-- **New customer trend** (Google Ads): `new_customer_conversions` alongside total conversions.
+- **New customer trend** (Google Ads): `new_customer_conversions`, beside the campaign's `purchase_conversions` (different date bases, so they need not add up).
 
 For an ad with low 1d_click ROAS but higher 28d_click or 1d_view numbers, show all the window numbers so the gap between immediate and delayed/view-through conversions is visible.
 
@@ -153,7 +155,8 @@ Structure the response as:
 - Cost per net new reach: spend / net new reach
 - Attribution window: the time period after an ad interaction during which a conversion is credited. Click windows are cumulative (1d_click ⊂ 7d_click ⊂ 28d_click — never sum them). 1d_view is separate (view-only, no click). Default purchases = 7d_click + 1d_view.
 - View-through conversion (1d_view): a purchase after someone saw an ad but didn't click — separate from click windows
-- New customer conversions (Google Ads): orders from first-time buyers, as determined by Google using TrackBee Tracking's server-side new_customer tag.
-- Returning customer conversions (Google Ads): orders from repeat customers.
+- New customer conversions (Google Ads): primary conversion actions (not only orders) from first-time buyers, counted on the conversion date, as determined by Google using TrackBee Tracking's server-side new_customer tag. Report as new-customer primary conversions.
+- Returning customer conversions (Google Ads): primary conversion actions (not only orders) from repeat customers, counted on the conversion date.
+- Unknown customer conversions (Google Ads): primary conversion actions whose customer type Google could not tell; they belong in the denominator of any customer-type share (new + returning + unknown).
 - New customer purchases (Meta): orders from first-time buyers, from TrackBee Tracking's NewCustomerPurchase custom conversion event. Null if the ad account doesn't have this configured.
 - Returning customer purchases (Meta): orders from repeat customers, from TrackBee Tracking's ReturningCustomerPurchase custom conversion event. Null if not configured.

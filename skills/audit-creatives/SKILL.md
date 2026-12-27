@@ -41,9 +41,11 @@ Campaign level gives you context; ad level gives you the answer:
 1. `tool__get_google_campaign_insights` — Campaign overview with new vs returning customer breakdown
 2. `tool__get_google_ad_insights` — Ad-level performance with new vs returning customer conversions per ad
 
+**Google purchases.** For Google, purchases, purchase revenue, CPA and ROAS come only from the campaign-level purchase-only fields `purchase_conversions` and `purchase_conversions_value` (null means unavailable). `conversions`, `conversions_value`, `all_conversions` and `all_conversions_value` also count non-purchase actions such as sign-ups and add to carts: use them only when you want all conversions, and label them "all conversions (not only purchases)". `tool__get_google_ad_insights` rows have no purchase-only field, so never state purchases, CPA, revenue or ROAS for a single Google ad; say it is not available per ad.
+
 **Both platforms:**
 
-- `tool__detect_anomalies` — Spot sudden performance drops
+Compare the same campaigns or ads over equal, complete windows using the platform figures above. Store anomalies do not measure ad-level changes.
 
 Request a long enough time range to see creative lifecycle trends — at least 30 days, ideally 60-90 days.
 
@@ -109,7 +111,7 @@ Compare current metrics (last 7 days) against the creative's earlier window, and
 
 Show the attribution-window split too: if purchases_1d_click drops but purchases_28d_click holds steady, report both so the shift from immediate toward delayed conversions is visible.
 
-For Google Ads and Meta, also report the new customer trend: `new_customer_conversions` (Google) or `new_customer_purchases` (Meta, when available), alongside total conversions, so the reader can see whether they move together.
+For Google Ads and Meta, also report the new customer trend: `new_customer_conversions` (Google) or `new_customer_purchases` (Meta, when available), alongside total purchases (Meta) or, for Google (labelled new-customer primary conversions), beside the campaign's `purchase_conversions` (no per-ad purchase count exists; new-customer counts use the conversion date and `purchase_conversions` the click date, so say they need not add up), so the reader can see whether they move together.
 
 ### 6. Measure creative lifetime
 
@@ -187,7 +189,7 @@ Structure the response as:
 - Net new reach: users reached during a period who were NOT reached in the prior 90 days
 - Attribution window: time after an ad interaction during which a conversion is credited. Click windows are cumulative (1d_click ⊂ 7d_click ⊂ 28d_click — never sum them). 1d_view is separate (view-only, no click). Default purchases = 7d_click + 1d_view.
 - View-through conversion (1d_view): purchase after seeing an ad without clicking — separate from click windows
-- New customer conversions (Google Ads): orders from first-time buyers
+- New customer conversions (Google Ads): primary conversion actions (not only orders) from first-time buyers, counted on the conversion date; report as new-customer primary conversions and never as a share of purchases. A Google share of customer types is new / (new + returning + unknown)
 - New customer purchases (Meta): orders from first-time buyers, from TrackBee Tracking's custom conversion event. Null if not configured.
 - Media type (`media_type`): what an ad actually is — VIDEO, IMAGE or CAROUSEL — read from its creative. Distinct from `format`, which says how the ad was built and is `DYNAMIC_CREATIVE` for most ads on many accounts
 - Cover frame: the still Meta serves for a video ad (`video_cover_image_url`). ONE frame, the opening image. Not the video, which cannot be shown at all

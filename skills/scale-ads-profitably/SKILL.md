@@ -32,8 +32,10 @@ Record the targets. Every later step adjusts them.
 Default to the **last 30 days** unless the user specifies. Pull at the campaign level first:
 
 - **Meta**: `tool__get_meta_campaign_insights` — `spend`, `purchase_roas`, `purchases`, `cost_per_purchase`, `new_customer_purchases`, `new_customer_revenue`, `returning_customer_purchases`, `returning_customer_revenue`, plus `new_customer_spend`, `returning_customer_spend`, `customer_type_source` (see the new-vs-returning note in step 4)
-- **Google**: `tool__get_google_campaign_insights` — `spend`, `conversions`, `conversions_value`, `new_customer_conversions`, `new_customer_conversions_value`, `returning_customer_conversions`, `returning_customer_conversions_value`, plus `branded_search_analysis` for Search campaigns
+- **Google**: `tool__get_google_campaign_insights` — `spend`, `purchase_conversions`, `purchase_conversions_value`, `new_customer_conversions`, `new_customer_conversions_value`, `returning_customer_conversions`, `returning_customer_conversions_value`, plus `branded_search_analysis` for Search campaigns
 - **TikTok / Pinterest**: `tool__get_tiktok_campaign_insights` / `tool__get_pinterest_campaign_insights` — the platform's own spend, conversions and value; `tool__get_attribution_ads` adds TrackBee's credit per campaign beside the platform's claim
+
+**Google purchases.** For Google, purchases, purchase revenue, CPA and ROAS come only from the campaign-level purchase-only fields `purchase_conversions` and `purchase_conversions_value` (null means unavailable). `conversions`, `conversions_value`, `all_conversions` and `all_conversions_value` also count non-purchase actions such as sign-ups and add to carts: use them only when you want all conversions, and label them "all conversions (not only purchases)". `tool__get_google_ad_insights` rows have no purchase-only field, so never state purchases, CPA, revenue or ROAS for a single Google ad; say it is not available per ad.
 
 IMPORTANT — currency: campaign spend is reported in **ad-account currency**, not store currency. Both `ad_account_currency` and `store_currency` are returned. Convert before comparing platforms.
 
@@ -45,7 +47,9 @@ Blended ROAS combines new and returning customers. Compute, per channel:
 | ------------------ | --------------------------------------------- |
 | New-customer ROAS  | `new_customer_revenue / new_customer_spend`   |
 | New-customer CPA   | `new_customer_spend / new_customer_purchases` |
-| New-customer ratio | `new_customer_purchases / total_purchases`    |
+| New-customer ratio | Meta: `new_customer_purchases / purchases`. Google: not available (see note) |
+
+On Google, `new_customer_conversions` are the account's primary conversion actions (not only purchases) on the conversion date, while campaign purchases are purchase-only and click-dated: label them "new-customer primary conversions" and give no Google new-customer purchase share, because the two do not cover the same population or date basis. A Google customer-type share is new / (new + returning + unknown), over primary conversions only.
 
 New-customer CPA is the cost to acquire one first-time buyer in a channel (also called new-customer CAC). It is the acquisition-cost counterpart to New-customer ROAS. `new_customer_spend` is the real per-segment spend on Meta `customer_type_source == "audience_segments"`, and an allocation by the new-customer share of TOTAL purchases (`channel spend × new / total`, unclassified spend left unallocated) on Meta custom_conversion. On Google it is always null: spend is click-dated and the new-customer counts are purchase-dated, so do not divide one by the other. Never use total spend / new-customer count, which overstates it. `new_customer_spend` can be null/0 — skip the ratio rather than dividing.
 

@@ -1,10 +1,11 @@
 {
   "name": "trackbee-claude-plugin",
+  "metadata": { "description": "TrackBee Insights for Shopify marketing analysis and dashboards." },
   "owner": { "name": "TrackBee" },
   "plugins": [{
     "name": "trackbee-claude-plugin",
     "source": "./",
-    "description": "Analyze Shopify store performance, marketing attribution and ad creatives with TrackBee Insights. Build one-time reports with optional recurring updates.",
-    "version": "1.2.0"
+    "description": "Compare Shopify sales, ad performance and attribution using your TrackBee Insights connection. Ask questions in chat or build five interactive HTML reports locally.",
+    "version": "1.2.2"
   }]
 }

@@ -1,0 +1,70 @@
+{
+  "title": "Growth report",
+  "connections": "setup",
+  "sections": [
+    {
+      "title": "Last 7 days against the 7 days before",
+      "note": "Order revenue is after discounts and excludes tax and shipping. Customer acquisition cost is per new-customer order. Changes, where shown, are against the 7 days before.",
+      "type": "figures",
+      "notes_from": ["channels"],
+      "answer": "overview",
+      "compare": { "answer": "overview_previous", "label": "the 7 days before", "notes_from": ["channels_previous"] },
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.total_new_customer_orders", "label": "Orders from new customers", "format": "count" },
+        { "path": "overview.total_returning_customer_orders", "label": "Orders from returning customers", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" },
+        { "path": "overview.marketing_efficiency_ratio", "gap": "ad_spend", "over": "overview.ad_account_spend", "zero": "No ad spend", "label": "Marketing efficiency ratio", "format": "ratio" },
+        { "path": "overview.customer_acquisition_cost", "gap": "ad_spend", "over": "overview.total_new_customer_orders", "zero": "No new customer orders", "label": "Customer acquisition cost", "format": "cents" }
+      ]
+    },
+    {
+      "title": "Channels: spend, orders and revenue",
+      "note": "Attributed by TrackBee on the last click. Revenue here includes VAT, so it does not match the revenue above. Changes, where shown, are against the 7 days before.",
+      "type": "table",
+      "answer": "channels",
+      "rows": "channels",
+      "key": "channel",
+      "compare": { "answer": "channels_previous", "label": "the 7 days before" },
+      "fields": [
+        { "path": "channel", "label": "Channel", "format": "platform" },
+        { "path": "spend", "gap": "claim_reason", "label": "Spend", "format": "money", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } },
+        { "path": "models.last_touch.orders", "label": "Orders", "format": "count" },
+        { "path": "models.last_touch.revenue", "label": "Revenue", "format": "money" },
+        { "path": "ratios.models.last_touch.roas", "gap": "claim_reason", "over": "spend", "zero": "No spend", "label": "ROAS", "format": "ratio", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } },
+        { "path": "ratios.models.last_touch.cpa", "gap": "claim_reason", "over": "models.last_touch.orders", "zero": "No orders", "label": "CPA", "format": "money", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } }
+      ]
+    },
+    {
+      "title": "Channels: profit before ad spend and POAS",
+      "note": "Profit on ad spend (POAS) is profit before ad spend divided by ad spend. Last click, requested on gross revenue including VAT. Profit covers credited orders that have a profit figure. Changes, where shown, are against the 7 days before.",
+      "type": "table",
+      "answer": "channels",
+      "rows": "channels",
+      "key": "channel",
+      "compare": { "answer": "channels_previous", "label": "the 7 days before" },
+      "fields": [
+        { "path": "channel", "label": "Channel", "format": "platform" },
+        { "path": "ratios.models.last_touch.profit", "label": "Profit before ad spend", "format": "money" },
+        { "path": "ratios.models.last_touch.poas", "gap": "claim_reason", "over": "spend", "zero": "No spend", "label": "Profit on ad spend (POAS)", "format": "ratio", "missing_by_platform": { "klaviyo": "No ad spend", "other": "No ad spend", "none": "No ad spend" } },
+        { "path": "ratios.models.last_touch.profit_credit_share", "over": "models.last_touch.orders", "zero": "No orders", "label": "Credited orders with a profit figure", "format": "share" },
+        { "path": "ratios.models.last_touch.cost_coverage", "over": "models.last_touch.revenue", "zero": "No revenue", "label": "Revenue with synced costs", "format": "share" }
+      ]
+    },
+    {
+      "title": "Funnel: last 7 days against the 7 days before",
+      "note": "Changes, where shown, are against the 7 days before.",
+      "type": "table",
+      "answer": "funnel",
+      "rows": "current.funnel",
+      "key": "step",
+      "compare": { "answer": "funnel", "rows": "previous.funnel", "label": "the 7 days before", "none_when_null": "previous", "none_text": "No comparison: the previous period starts before TrackBee began collecting." },
+      "fields": [
+        { "path": "step", "label": "Step", "format": "name" },
+        { "path": "count", "label": "Count", "format": "count" },
+        { "path": "rate_from_previous", "missing": "No earlier count", "label": "Rate from previous step", "format": "share" }
+      ]
+    }
+  ]
+}

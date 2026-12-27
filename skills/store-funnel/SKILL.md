@@ -9,7 +9,7 @@ Limit reads to the requested store, platforms, dates and metrics. Ask before exp
 
 A one-shot conversational reply on the store's conversion funnel. Pull the funnel once, state each step's count and step-to-step drop-off in plain language, name the biggest leak first. Seconds, not a build.
 
-This is **not** a dashboard. If the user wants a visual, persistent funnel inside a broader marketing view, route to `attribution` instead.
+For a broader marketing comparison, the attribution report also covers the funnel.
 
 ## The funnel
 
@@ -63,7 +63,7 @@ State the lost-shopper count alongside each step.
 
 **Currency note** — only if revenue is shown: `total_revenue` is in cents of `store_currency`; divide by 100.
 
-End with one line pointing to the deeper routes (the `attribution` dashboard for a persistent visual funnel, `performance` for an ad-account read). Don't run them unprompted.
+End with one line pointing to the deeper routes (`attribution` for channel comparisons, `performance` for an ad-account read). Don't run them unprompted.
 
 ## Data caveats — carry these into the reply
 

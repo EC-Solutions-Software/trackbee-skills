@@ -12,7 +12,7 @@ Limit reads to the requested store, platforms, dates and metrics. Ask before exp
 Resolve the store with `tool__list_my_stores`. Ask which platform and dates the discrepancy concerns. For ongoing discrepancies use the last seven complete days and state the dates. When a user gives one day, show that day and ask before expanding to a week. Click and order dates can differ. For a cross-platform question, confirm which channels to include. For a single platform, skip other platforms and the overlap analysis.
 
 - Read `tool__get_daily_store_statistics` with `column_groups: ["core"]`. Sum `total_orders` for the selected dates in store time.
-- For a configuration diagnosis use `tool__setup_check` and report only the relevant connections. Missing data, unsupported dates, unconnected platforms, incomplete account coverage and failed checks are unknowns. Do not count them as zero.
+- For a configuration diagnosis use `tool__setup_check` and report only the relevant connections. Missing data, unsupported dates, unconnected platforms, incomplete account coverage and failed checks are unknowns. Do not count them as zero. Snapchat reporting uses a separate sign-in from its conversions, so read its purchases whenever its `ad_account_ids` is not empty, even when `connected` is false.
 - For the selected channels, read purchases from the table below across all pages with the same account and date filters. State partial coverage if any pages are missing.
 
 | Platform   | Tool                                    | Read                                                                                                                                               |

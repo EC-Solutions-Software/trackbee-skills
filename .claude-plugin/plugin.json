@@ -1,9 +1,14 @@
 {
   "name": "trackbee-claude-plugin",
-  "description": "Analyze Shopify store performance, marketing attribution and ad creatives with TrackBee Insights. Build one-time reports with optional recurring updates.",
-  "version": "1.2.0",
+  "description": "Compare Shopify sales, ad performance and attribution using your TrackBee Insights connection. Ask questions in chat or build five interactive HTML reports locally.",
+  "version": "1.2.2",
   "author": {
     "name": "TrackBee"
   },
+  "homepage": "https://docs.trackbee.ai/docs/insights-mcp",
+  "documentationUrl": "https://docs.trackbee.ai/docs/insights-mcp",
+  "supportUrl": "https://help.trackbee.ai",
+  "privacyPolicyUrl": "https://www.trackbee.io/privacy-policy",
+  "icon": "./assets/icon.png",
   "skills": "./skills/"
 }

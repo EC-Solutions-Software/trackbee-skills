@@ -15,4 +15,4 @@ Offer a few examples relevant to the question. Wait for the user to select a top
 - Profit: compare `tool__get_profit_on_ad_spend` with spend and revenue for the same period. Identify missing costs.
 - Store funnel: use `tool__get_funnel_overview` to identify the largest drop between steps.
 
-For a requested dashboard or deeper analysis, offer the matching installed TrackBee skill. Leave the choice to the user.
+For a requested report or deeper analysis, offer the matching installed TrackBee skill. Leave the choice to the user.

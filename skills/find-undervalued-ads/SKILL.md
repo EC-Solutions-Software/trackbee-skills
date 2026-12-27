@@ -21,7 +21,7 @@ Ask the user:
 
 - **Time window** — default to `last_30d`. Avoid `last_7d` and shorter — a 7-day window cannot reveal delayed click conversions, which is the whole point.
 - **Status filter** — default `active`. Use `paused` or `all` only when auditing a recent kill decision.
-- **Spend floor** — minimum spend per ad to consider (default €100 in `ad_account_currency`). Below that the attribution-window patterns are noise.
+- **Spend floor** — minimum spend per ad to consider (default 100 in `ad_account_currency`). Below that the attribution-window patterns are noise.
 - **Default-ROAS ceiling for candidates** — what counts as "looks bad". Default 1.5× if the user has no opinion; otherwise their target ROAS.
 
 Then pull data:

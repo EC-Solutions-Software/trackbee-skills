@@ -12,7 +12,7 @@ Use the relevant topic below to answer a help question. No store lookup is neede
 - Missing or stale tools: check that TrackBee Insights is connected and that the organization has the required access. Refresh the connection or reconnect through the client's connector settings if needed.
 - Expired authorization: the user can sign in to TrackBee through the connector. Never request credentials in chat.
 - Wrong store or stale figures: for an account-specific check requested by the user, confirm the store with `tool__list_my_stores` and available dates with `tool__get_range_calendar`.
-- Service errors: retry a transient read once. If it persists, provide support@trackbee.io. Do not send reports, requests or conversation data.
+- Service errors: retry a transient read once. If it persists, provide `support@trackbee.io`. Do not send reports, requests or conversation data.
 
 ## Insights plans
 

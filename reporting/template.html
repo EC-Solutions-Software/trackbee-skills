@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  TrackBee report page. It shows TrackBee's answers as they are.
+
+  It holds no figures of its own. Two data blocks are appended after this file:
+    <script type="application/json" id="tb-sections">  which answer, which fields, which labels
+    <script type="application/json" id="tb-report">    the store, the dates and TrackBee's answers
+  Change the sections block to change what the page shows. The script at the bottom only formats.
+  The page loads nothing from the network.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TrackBee report</title>
+<style>
+/* Honeycomb tokens (TrackBee design system), the ones this page uses. */
+:root, [data-theme="light"] {
+  --base-background: #ffffff; --base-foreground: #0a0a0a; --base-card: #ffffff; --base-card-foreground: #0a0a0a;
+  --base-muted-foreground: #737373; --base-accent: #f5f5f5; --base-destructive: #dc2626;
+  --base-border: #e5e5e5; --base-input: #e5e5e5; --shadow-xs: 0 1px 2px 0 #0000000d;
+}
+[data-theme="dark"] {
+  --base-background: #0a0a0a; --base-foreground: #fafafa; --base-card: #171717; --base-card-foreground: #fafafa;
+  --base-muted-foreground: #a3a3a3; --base-accent: #404040; --base-destructive: #fca5a5;
+  --base-border: #ffffff38; --base-input: #ffffff45;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --base-background: #0a0a0a; --base-foreground: #fafafa; --base-card: #171717; --base-card-foreground: #fafafa;
+    --base-muted-foreground: #a3a3a3; --base-accent: #404040; --base-destructive: #fca5a5;
+    --base-border: #ffffff38; --base-input: #ffffff45;
+  }
+}
+:root { --font-sans: "Noto Sans", system-ui, -apple-system, sans-serif; }
+
+body { margin: 0; background: var(--base-background); color: var(--base-foreground); font-family: var(--font-sans); font-size: 14px; line-height: 20px; }
+header, main, footer { max-width: 1200px; margin: 0 auto; padding: 8px 24px; }
+header { display: grid; gap: 4px; padding-top: 24px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 24px; }
+footer { color: var(--base-muted-foreground); padding-bottom: 32px; }
+h1 { margin: 8px 0 0; font-size: 30px; line-height: 36px; font-weight: 400; }
+h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; }
+p { margin: 0; }
+a { color: var(--base-foreground); }
+.tb-skip { position: absolute; left: -999px; }
+.tb-skip:focus { left: 8px; top: 8px; background: var(--base-background); padding: 8px; }
+.tb-wordmark { display: block; width: 124px; height: 29px; }
+.tb-muted { color: var(--base-muted-foreground); }
+
+.tb-sort:focus-visible { outline: 2px solid var(--base-foreground); outline-offset: 3px; }
+
+/* A report section and its figure cards. */
+.tb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 20px; border: 1px solid var(--base-border); border-radius: 14px; background: var(--base-card); box-shadow: var(--shadow-xs); }
+.tb-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
+.hc-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 0; color: var(--base-card-foreground); overflow-wrap: anywhere; }
+.hc-card__title { color: var(--base-muted-foreground); font-size: 16px; line-height: 24px; }
+.tb-value { font-size: 30px; line-height: 36px; font-weight: 500; }
+.tb-missing { color: var(--base-muted-foreground); font-size: 14px; line-height: 20px; font-weight: 400; }
+.tb-change { color: var(--base-muted-foreground); }
+
+/* Honeycomb alert: notes, limits and refusals TrackBee returned. */
+.tb-notices { display: grid; gap: 8px; padding: 12px; border-left: 2px solid var(--base-border); background: var(--base-accent); }
+.tb-explanation { color: var(--base-muted-foreground); }
+.tb-explanation summary { cursor: pointer; }
+.tb-explanation p { margin-top: 8px; }
+.hc-alert { box-sizing: border-box; display: grid; gap: 2px; padding: 0; border: 0; background: transparent; overflow-wrap: anywhere; }
+.hc-alert--destructive, .hc-alert--destructive a { color: var(--base-destructive); }
+.hc-alert__title { font-weight: 500; }
+
+/* Honeycomb table. It scrolls sideways on small screens so rows and columns stay together. */
+.tb-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.tb-scroll:focus-visible { outline: 2px solid var(--base-foreground); outline-offset: 3px; }
+.tb-scroll-hint { color: var(--base-muted-foreground); font-size: 12px; text-align: right; }
+.hc-table th.tb-numeric, .hc-table td.tb-numeric, .tb-numeric .tb-sort { text-align: right; font-variant-numeric: tabular-nums; }
+.hc-table { width: 100%; border-collapse: collapse; text-align: left; }
+.hc-table th, .hc-table td { padding: 12px 8px; border-bottom: 1px solid var(--base-border); text-align: left; vertical-align: top; }
+.hc-table th { color: var(--base-muted-foreground); font-weight: 400; }
+.hc-table td { min-width: 90px; max-width: 360px; overflow-wrap: break-word; }
+.hc-table tbody tr:hover { background: var(--base-accent); }
+.hc-table tbody tr:last-child td { border-bottom: 0; }
+.tb-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+th[aria-sort="ascending"] .tb-sort::after { content: " ↑"; }
+th[aria-sort="descending"] .tb-sort::after { content: " ↓"; }
+.tb-platform { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tb-platform svg { width: 32px; height: 32px; flex: none; }
+
+@media (max-width: 600px) {
+  .tb-figures { grid-template-columns: 1fr; }
+  header, main, footer { padding-left: 16px; padding-right: 16px; }
+}
+@media print { .tb-skip, .tb-scroll-hint { display: none; } .tb-scroll { overflow: visible; } }
+</style>
+</head>
+<body>
+<a class="tb-skip" href="#tb-main">Skip to the report</a>
+<header>
+  <svg class="tb-wordmark" role="img" aria-label="TrackBee" width="124" height="29" viewBox="0 0 124 29" fill="none">
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M19.1739 25.2886L13.3491 28.6114L3.09827 22.7702L0 23.085L1.82355 20.6016C1.82355 16.4393 1.82355 12.7142 1.82355 8.55194V8.4645H4.40839V8.55194C4.40839 12.6967 4.40839 16.4218 4.40839 20.5841L13.3491 25.6733L15.8808 24.2218L12.694 22.4029L6.95783 19.1326V12.5743C6.95783 9.74117 6.95783 7.34522 6.95783 4.52955V4.44211H9.52496V4.52955C9.52496 7.36271 9.52496 9.75866 9.52496 12.5918V17.6635L13.898 20.1644L18.4657 22.7702L20.9974 21.3186L17.8991 19.5523L12.0744 16.2294V15.4949C12.0744 10.2308 12.0744 5.3865 12.0744 0.104933V0H14.6415V0.0874432C14.6415 5.10668 14.6415 9.70619 14.6415 14.7429L19.1385 17.2963L22.2898 19.0976V10.3708L17.1556 7.46765V4.52955L20.1299 6.22595C20.5194 5.82371 20.8027 5.31654 20.9443 4.77439C21.1745 3.89996 21.0505 2.97307 20.5902 2.20357L20.5371 2.11613L22.7679 0.839452L22.821 0.926895C23.6177 2.29101 23.8301 3.91745 23.4229 5.43897C23.2105 6.19098 22.8741 6.90801 22.3784 7.52011L24.8039 8.90171V11.6824C25.5829 11.5775 26.3973 11.6299 27.1585 11.8398L27.2471 11.8573C28.7519 12.277 30.0267 13.2564 30.8056 14.603L30.8588 14.6904L28.628 15.9671L28.5749 15.8797C28.1323 15.1102 27.4064 14.5505 26.5389 14.3057L26.5035 14.2882C25.9546 14.1483 25.3704 14.1308 24.8216 14.2707V22.0357L19.1739 25.2886Z" fill="#FBBF24"/>
+  <path d="M45.8528 7V9.74572H41.8693V21.568H38.9658V9.74572H35V7H45.8528ZM48.7386 12.9461C48.9865 12.2816 49.4114 11.7744 49.9956 11.4421C50.5799 11.1098 51.2349 10.9349 51.9431 10.9349V13.9255C51.111 13.8206 50.3674 13.9955 49.7124 14.4327C49.0573 14.8699 48.7386 15.5694 48.7386 16.5838V21.5505H46.0121V11.1448H48.7386V12.9461ZM61.1317 11.1448H63.8582V21.5505H61.1317V20.3263C60.3173 21.3407 59.1665 21.8479 57.697 21.8479C56.2984 21.8479 55.0945 21.3232 54.0853 20.2564C53.0762 19.1896 52.5805 17.8954 52.5805 16.3564C52.5805 14.8174 53.0762 13.5233 54.0853 12.4565C55.0945 11.3896 56.2984 10.865 57.697 10.865C59.1665 10.865 60.3173 11.3722 61.1317 12.3865V11.1448ZM56.1036 18.4725C56.6525 19.0147 57.3429 19.2945 58.1928 19.2945C59.0426 19.2945 59.733 19.0147 60.2819 18.4725C60.8307 17.9304 61.114 17.2134 61.114 16.3564C61.114 15.4995 60.8307 14.7999 60.2819 14.2403C59.733 13.6981 59.0249 13.4183 58.1928 13.4183C57.3607 13.4183 56.6525 13.6981 56.1036 14.2403C55.5548 14.7824 55.2892 15.4995 55.2892 16.3564C55.2892 17.2134 55.5548 17.9129 56.1036 18.4725ZM71.3294 21.8479C69.736 21.8479 68.4259 21.3232 67.3636 20.2739C66.3014 19.2246 65.7702 17.9129 65.7702 16.3564C65.7702 14.7999 66.3014 13.5058 67.3636 12.439C68.4259 11.3896 69.7537 10.865 71.3294 10.865C72.3563 10.865 73.2946 11.1098 74.1267 11.5995C74.9765 12.0892 75.6139 12.7363 76.0388 13.5582L73.7018 14.9049C73.4894 14.4676 73.1707 14.1354 72.7458 13.8905C72.3209 13.6457 71.8429 13.5233 71.294 13.5233C70.4796 13.5233 69.8068 13.7856 69.2757 14.3277C68.7446 14.8699 68.479 15.5519 68.479 16.3739C68.479 17.1959 68.7446 17.8604 69.2757 18.4026C69.8068 18.9447 70.4796 19.2071 71.294 19.2071C71.8429 19.2071 72.3386 19.0846 72.7635 18.8398C73.1884 18.595 73.5071 18.2627 73.7195 17.8255L76.0742 19.1546C75.6139 19.9766 74.9588 20.6236 74.109 21.1133C73.2769 21.603 72.3563 21.8479 71.3294 21.8479ZM87.228 21.568H84.0589L80.217 16.8461V21.568H77.4906V7H80.217V15.7443L83.8464 11.1448H87.0863L82.855 16.2865L87.228 21.568Z" fill="#FBBF24"/>
+  <path d="M97.6204 14.0129C98.9128 14.7475 99.5502 15.8667 99.5502 17.3358C99.5502 18.5775 99.1076 19.5918 98.2224 20.3788C97.3371 21.1658 96.2572 21.568 94.9647 21.568H88.7151V7H94.5221C95.7791 7 96.8591 7.38475 97.7089 8.15425C98.5764 8.92375 99.0013 9.90311 99.0013 11.0923C99.0013 12.2991 98.541 13.2609 97.6204 14.0129ZM94.5221 9.67576H91.6186V12.8762H94.5221C94.9647 12.8762 95.3542 12.7188 95.6552 12.4215C95.9562 12.1242 96.1155 11.7394 96.1155 11.2847C96.1155 10.83 95.9739 10.4453 95.6729 10.148C95.3542 9.83316 94.9824 9.67576 94.5221 9.67576ZM94.9647 18.8748C95.4605 18.8748 95.8677 18.7174 96.1863 18.3851C96.505 18.0528 96.6644 17.6506 96.6644 17.1434C96.6644 16.6537 96.505 16.2515 96.1863 15.9192C95.8677 15.5869 95.4605 15.4295 94.9647 15.4295H91.6186V18.8573H94.9647V18.8748ZM103.782 17.4582C104.153 18.7698 105.145 19.4169 106.756 19.4169C107.8 19.4169 108.579 19.0672 109.111 18.3851L111.306 19.6268C110.261 21.1133 108.739 21.8479 106.72 21.8479C104.985 21.8479 103.587 21.3232 102.525 20.2914C101.48 19.2595 100.949 17.9479 100.949 16.3564C100.949 14.7824 101.462 13.4883 102.507 12.439C103.551 11.3896 104.879 10.865 106.508 10.865C108.048 10.865 109.323 11.3896 110.332 12.439C111.341 13.4883 111.837 14.7999 111.837 16.3564C111.837 16.7062 111.802 17.0734 111.731 17.4582H103.782V17.4582ZM103.746 15.3771H109.111C108.951 14.6775 108.633 14.1354 108.155 13.8031C107.677 13.4533 107.128 13.2784 106.508 13.2784C105.782 13.2784 105.18 13.4533 104.702 13.8381C104.224 14.1878 103.905 14.7125 103.746 15.3771ZM115.944 17.4582C116.316 18.7698 117.308 19.4169 118.919 19.4169C119.963 19.4169 120.742 19.0672 121.273 18.3851L123.469 19.6268C122.424 21.1133 120.902 21.8479 118.883 21.8479C117.148 21.8479 115.75 21.3232 114.687 20.2914C113.643 19.2595 113.112 17.9479 113.112 16.3564C113.112 14.7824 113.625 13.4883 114.67 12.439C115.714 11.3896 117.042 10.865 118.671 10.865C120.211 10.865 121.486 11.3896 122.495 12.439C123.504 13.4883 124 14.7999 124 16.3564C124 16.7062 123.965 17.0734 123.894 17.4582H115.944V17.4582ZM115.909 15.3771H121.273C121.114 14.6775 120.795 14.1354 120.317 13.8031C119.839 13.4533 119.291 13.2784 118.671 13.2784C117.945 13.2784 117.343 13.4533 116.865 13.8381C116.369 14.1878 116.051 14.7125 115.909 15.3771Z" fill="currentColor"/>
+  </svg>
+  <h1 id="tb-title">Report</h1>
+  <p id="tb-store" class="tb-muted"></p>
+  <p id="tb-period" class="tb-muted"></p>
+</header>
+<main id="tb-main"><p class="tb-muted">This page has no report data yet.</p></main>
+<footer>
+  <p>Figures come from TrackBee Insights.</p>
+</footer>
+<!-- Platform logos, copied into table cells. -->
+<template id="tb-icon-meta"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#EBF5FF"/><path d="M13.1 24.4C13.1 25.3 13.3 26 13.6 26.4C14 27 14.5 27.2 15.1 27.2C15.8 27.2 16.4 27 17.7 25.4C18.7 24.1 19.9 22.3 20.6 21.1L22 19.2C22.9 17.8 24 16.3 25.3 15.3C26.3 14.5 27.4 14 28.5 14C30.3 14 32.1 15 33.4 16.9C34.9 19 35.6 21.6 35.6 24.3C35.6 25.9 35.3 27 34.7 28C34.2 28.9 33.1 29.8 31.3 29.8V27.2C32.8 27.2 33.2 25.9 33.2 24.3C33.2 22.2 32.7 19.7 31.5 18C30.6 16.8 29.5 16 28.3 16C27 16 26 17 24.8 18.6C24.2 19.5 23.5 20.6 22.8 21.8L22 23.1C20.4 25.7 20 26.4 19.2 27.4C17.8 29.1 16.6 29.8 15.1 29.8C13.2 29.8 12 29 11.3 27.9C10.7 26.9 10.4 25.7 10.4 24.3L13.1 24.4Z" fill="#1F73E0"/><path d="M12.5 17.1C13.8 15.3 15.6 14 17.7 14C18.9 14 20 14.3 21.3 15.3C22.6 16.3 24.1 18.1 25.9 20.9L26.6 21.9C28.1 24.4 29 25.6 29.5 26.2C30.2 27 30.7 27.2 31.3 27.2C32.8 27.2 33.2 25.9 33.2 24.3L35.6 24.3C35.6 25.9 35.3 27 34.7 28C34.2 28.9 33.1 29.8 31.3 29.8C30.2 29.8 29.2 29.5 28.1 28.6C27.2 27.8 26.2 26.5 25.5 25.3L23.2 21.7C22.1 19.9 21 18.6 20.4 18C19.8 17.4 18.9 16.6 17.6 16.6C16.5 16.6 15.6 17.3 14.9 18.4L12.5 17.1Z" fill="#1F73E0"/><path d="M17.6 16.6C16.5 16.6 15.6 17.3 14.9 18.4C13.8 19.9 13.1 22.2 13.1 24.4C13.1 25.3 13.3 26 13.6 26.4L11.3 27.9C10.7 26.9 10.4 25.7 10.4 24.3C10.4 21.8 11.1 19.1 12.5 17.1C13.8 15.3 15.6 14 17.7 14L17.6 16.6Z" fill="#1F73E0"/></g></svg></template>
+<template id="tb-icon-google"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#FEFCE8"/><path d="M13.4 26.1L20.1 14.6C21 15.1 25.3 17.5 26 17.9L19.3 29.4C18.5 30.4 12.5 27.6 13.4 26.1V26.1Z" fill="#FBBC04"/><path d="M32.7 26.1L26 14.6C25 13 23 12.5 21.4 13.4C19.7 14.3 19.2 16.3 20.1 17.9L26.8 29.4C27.8 31 29.8 31.5 31.5 30.6C33.1 29.7 33.6 27.6 32.7 26.1V26.1Z" fill="#4285F4"/><path d="M16.3 31.1C18.2 31.1 19.7 29.6 19.7 27.8C19.7 26 18.2 24.5 16.3 24.5C14.4 24.5 12.9 26 12.9 27.8C12.9 29.6 14.4 31.1 16.3 31.1Z" fill="#00A865"/></g></svg></template>
+<template id="tb-icon-tiktok"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#ECFEFF"/><path fill-rule="evenodd" clip-rule="evenodd" d="M27.6 11.1C28 14.2 29.8 16.1 33 16.3V19.7C31.2 19.9 29.5 19.3 27.6 18.3V24.8C27.6 33.1 17.9 35.7 14.1 29.7C11.6 25.9 13.1 19.2 21.1 18.9V22.6C20.5 22.7 19.8 22.8 19.2 23C17.5 23.6 16.4 24.6 16.7 26.5C17.3 30.1 24.3 31.1 23.7 24.2V11.1H27.6V11.1Z" fill="black"/></g></svg></template>
+<template id="tb-icon-pinterest"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#FEF2F2"/><path d="M23.3 11.7C17 11.7 13.7 15.4 13.7 19.5C13.7 21.5 14.8 23.5 16.7 24.6C17.3 24.9 17.1 24.6 17.5 23C17.5 22.9 17.5 22.7 17.4 22.6C14.8 19.7 17 13.9 23 13.9C31.8 13.9 30 25.1 24.6 25.1C23.4 25.3 22.4 24.5 22.4 23.4V22.9C23 21.4 23.4 20.1 23.6 18.6C23.6 15.8 19.1 16.2 19.1 19.9C19.1 20.6 19.3 21.3 19.6 21.8C19.6 21.8 18.1 27.3 17.8 28.2C17.5 29.8 17.7 31.4 18 32.9C17.8 33 18 33 18 33H18.1C19.1 31.7 20 30.3 20.6 28.9C20.7 28.2 21.4 25.8 21.4 25.8C22.1 26.7 23.4 27.3 24.7 27.3C29.2 27.3 32.3 23.7 32.3 19.3C32.3 14.9 28.3 11.7 23.3 11.7Z" fill="#E81C23"/></g></svg></template>
+<template id="tb-icon-snapchat"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#FEFCE8"/><path d="M33.3 28.2C33.2 27.9 32.8 27.7 32.8 27.7C32.7 27.7 32.7 27.7 32.7 27.7C31.9 27.3 31.3 26.9 30.7 26.4C30.3 26.1 29.9 25.6 29.6 25.2C29.2 24.6 29 24.2 29 23.9C28.9 23.8 28.9 23.7 29 23.6C29 23.6 29.1 23.5 29.1 23.5C29.4 23.3 29.8 23 30 22.9C30.2 22.7 30.4 22.6 30.5 22.6C30.9 22.3 31.1 22.1 31.2 21.8C31.4 21.5 31.5 21.1 31.3 20.8C31.1 20.3 30.6 20 30.1 20C29.9 20 29.8 20 29.6 20C29.3 20.1 29 20.2 28.7 20.3C28.7 19.6 28.7 18.8 28.7 17.9C28.6 17.2 28.4 16.5 28.2 16C27.9 15.4 27.6 15 27.3 14.7C27 14.4 26.6 14 25.9 13.6C25 13.1 24.8 12.8 23.6 12.8C22.5 12.8 21.4 13.1 20.4 13.6C19.7 14 19.3 14.5 19 14.7C18.8 15 18.4 15.4 18.2 16C17.9 16.5 17.8 17.2 17.7 17.9C17.6 18.8 17.6 19.6 17.7 20.3C17.4 20.2 17 20.1 16.7 20C16.6 20 16.4 20 16.3 20C15.7 20 15.2 20.3 15 20.8C14.9 21.1 14.9 21.5 15.1 21.8C15.2 22.1 15.5 22.3 15.8 22.6C15.9 22.6 16.1 22.7 16.3 22.9C16.6 23 17 23.3 17.2 23.5C17.2 23.5 17.3 23.5 17.4 23.6C17.4 23.7 17.4 23.8 17.4 24C17.3 24.2 17.1 24.7 16.8 25.2C16.4 25.6 16.1 26.1 15.6 26.4C15.1 26.9 14.4 27.3 13.7 27.7C13.6 27.7 13.6 27.7 13.6 27.7C13.6 27.7 13.1 28 13 28.2C12.9 28.7 13.2 29 13.6 29.3C14.1 29.6 14.8 29.8 15.2 29.9C15.3 29.9 15.4 29.9 15.5 30C15.5 30 15.7 30 15.7 30.1C15.8 30.2 15.8 30.3 15.8 30.4C15.9 30.7 16 30.9 16.2 31.1C16.6 31.3 16.9 31.3 17.4 31.4C18 31.4 18.6 31.4 19.3 31.6C19.7 31.8 20 31.9 20.4 32.2C21.1 32.6 22 33.2 23.6 33.2C25.2 33.2 25.2 32.6 26 32.2C26.3 31.9 26.7 31.8 27 31.7C27.7 31.4 28.4 31.4 28.9 31.4C29.4 31.4 29.8 31.3 30.1 31.1C30.4 30.9 30.5 30.6 30.5 30.4C30.5 30.3 30.5 30.2 30.6 30.1C30.7 30 30.8 30 30.9 30C30.9 29.9 31.1 29.9 31.2 29.9C31.5 29.8 32 29.7 32.6 29.3C33.3 29 33.4 28.5 33.3 28.2Z" fill="white"/><path d="M34.2 28.1C34 27.7 33.7 27.5 33.4 27.3C33.3 27.3 33.3 27.2 33.2 27.2C33.1 27.2 33 27.1 32.9 27C31.9 26.5 31.1 25.8 30.5 24.9C30.3 24.7 30.2 24.4 30.1 24.2C30 24.1 30 24 30.1 23.9C30.1 23.8 30.2 23.8 30.2 23.8C30.4 23.6 30.5 23.5 30.7 23.4C30.9 23.3 31.1 23.2 31.2 23.1C31.6 22.8 31.9 22.5 32.1 22.1C32.4 21.6 32.4 21 32.2 20.5C31.9 19.7 31.2 19.2 30.4 19.2C30.2 19.2 30 19.3 29.8 19.3C29.8 19.3 29.8 19.3 29.7 19.3C29.7 18.8 29.7 18.3 29.7 17.7C29.5 15.8 28.8 14.9 28.2 14.1C27.9 13.7 27.4 13.2 26.6 12.8C25.6 12.2 24.4 11.9 23.2 11.9C21.9 11.9 20.7 12.2 19.7 12.8C19 13.2 18.5 13.7 18.2 14.1C17.5 14.8 16.8 15.8 16.7 17.7C16.6 18.3 16.6 18.8 16.6 19.3C16.6 19.3 16.5 19.3 16.5 19.3C16.3 19.3 16.1 19.2 16 19.2C15.1 19.2 14.4 19.7 14.1 20.5C13.9 21 13.9 21.6 14.2 22.1C14.4 22.5 14.7 22.8 15.1 23.1C15.2 23.2 15.4 23.3 15.6 23.4C15.8 23.5 15.9 23.6 16.1 23.7C16.1 23.8 16.2 23.8 16.3 23.9C16.3 24 16.3 24.1 16.2 24.2C16.2 24.4 16 24.7 15.8 24.9C15.3 25.8 14.5 26.5 13.5 27C12.9 27.3 12.4 27.5 12.2 28.1C12 28.6 12.1 29.2 12.5 29.6C12.7 29.8 12.9 30 13.1 30.1C13.7 30.4 14.1 30.5 14.5 30.6C14.6 30.7 14.7 30.7 14.8 30.8C14.9 30.9 14.9 31.1 15.1 31.5C15.3 31.7 15.4 31.8 15.6 31.9C16 32.2 16.5 32.2 17.1 32.2C17.6 32.3 18.1 32.3 18.8 32.5C19 32.6 19.3 32.8 19.6 33C20.4 33.4 21.4 34.1 23.2 34.1C24.9 34.1 26 33.4 26.7 33C27.1 32.8 27.3 32.6 27.6 32.5C28.2 32.3 28.8 32.3 29.3 32.2C29.8 32.2 30.3 32.2 30.8 31.9C31 31.7 31.1 31.6 31.3 31.4C31.4 31.1 31.4 30.9 31.6 30.8C31.6 30.7 31.7 30.7 31.8 30.7C32.2 30.6 32.7 30.4 33.2 30.1C33.5 29.9 33.7 29.8 33.8 29.6C34.2 29.2 34.4 28.6 34.2 28.1ZM32.6 29C31.7 29.5 31 29.5 30.6 29.8C30.1 30 30.4 30.6 30.1 30.8C29.7 31.1 28.6 30.8 27.2 31.3C26 31.7 25.3 32.8 23.2 32.8C21.1 32.8 20.3 31.7 19.1 31.3C17.7 30.8 16.6 31.1 16.3 30.8C16 30.6 16.2 30 15.8 29.8C15.3 29.5 14.7 29.5 13.7 29C13.1 28.6 13.5 28.4 13.7 28.3C17.1 26.6 17.6 24 17.7 23.8C17.7 23.6 17.7 23.4 17.5 23.2C17.2 23 16.1 22.3 15.8 22.1C15.3 21.7 15.1 21.4 15.3 20.9C15.4 20.6 15.7 20.5 16 20.5C16.1 20.5 16.1 20.5 16.2 20.5C16.8 20.7 17.3 20.9 17.6 21C17.7 21 17.7 21 17.7 21C17.9 21 18 20.9 17.9 20.7C17.9 20.1 17.8 19 17.9 17.8C18.1 16.3 18.5 15.6 19.1 14.9C19.4 14.6 20.7 13.2 23.2 13.2C25.7 13.2 27 14.6 27.2 14.9C27.8 15.6 28.3 16.3 28.4 17.8C28.5 19 28.4 20.1 28.4 20.7C28.4 20.9 28.4 21 28.6 21C28.6 21 28.7 21 28.7 21C29 20.9 29.6 20.7 30.1 20.5C30.2 20.5 30.3 20.5 30.4 20.5C30.7 20.5 31 20.6 31.1 20.9C31.2 21.4 31 21.7 30.5 22.1C30.2 22.3 29.1 23 28.9 23.2C28.6 23.4 28.7 23.6 28.7 23.8C28.7 24 29.3 26.6 32.7 28.3C32.9 28.4 33.2 28.6 32.6 29Z" fill="black"/></g></svg></template>
+<template id="tb-icon-microsoft"><svg viewBox="0 0 46 46" fill="none"><g><path d="M3 10C3 5.58172 6.58172 2 11 2H35C39.4183 2 43 5.58172 43 10V34C43 38.4183 39.4183 42 35 42H11C6.58172 42 3 38.4183 3 34V10Z" fill="#F8FAFC"/><path d="M12 12H22.3V22.3H12V12Z" fill="#F35325"/><path d="M23.7 12H34V22.3H23.7V12Z" fill="#81BC06"/><path d="M12 23.7H22.3V34H12V23.7Z" fill="#05A6F0"/><path d="M23.7 23.7H34V34H23.7V23.7Z" fill="#FFBA08"/></g></svg></template>
+<script>
+"use strict";
+(function () {
+  // Names for the codes TrackBee answers with. Anything not listed is shown as returned.
+  const NAMES = {
+    meta: "Meta", google: "Google Ads", tiktok: "TikTok", pinterest: "Pinterest", microsoft: "Microsoft Ads",
+    snapchat: "Snapchat", klaviyo: "Klaviyo", youtube: "YouTube", ga4: "GA4", openai: "OpenAI", other: "Other", none: "No click",
+    total_revenue: "Revenue", total_orders: "Orders",
+    total_page_view_events: "Page views", total_product_view_events: "Product views",
+    total_add_to_cart_events: "Add to carts", total_checkout_started_events: "Checkouts started",
+    product_view_rate: "Product view rate", add_to_cart_rate: "Add to cart rate",
+    checkout_started_rate: "Checkout started rate", order_rate: "Order rate",
+    checkout_rate: "Checkout rate", conversion_rate: "Conversion rate",
+    facebook_failure_rate: "Meta failure rate", google_failure_rate: "Google Ads failure rate",
+    tiktok_failure_rate: "TikTok failure rate", pinterest_failure_rate: "Pinterest failure rate",
+    snapchat_failure_rate: "Snapchat failure rate", microsoft_failure_rate: "Microsoft Ads failure rate"
+  };
+  // TrackBee's reason codes, in words, for the field that names the reason. An unknown code is shown as returned.
+  const SPEND_REASON = {
+    reconnect_needed: "{platform} ad spend is missing since its login expired. Reconnect {platform} in TrackBee.",
+    not_connected: "{platform} ad spend is missing. Connect {platform} in TrackBee.",
+    account_removed: "Doesn't include spend from a {platform} ad account that's no longer connected. Reconnect it to include new spend."
+  };
+  // A ROAS or CPA short of spend also says which way it can be off. Only a removed account words the two apart.
+  const SHORT_RATIO = {
+    reconnect_needed: "{platform} ad spend is missing since its login expired, so ROAS can look too high and CPA too low. Reconnect {platform} in TrackBee.",
+    not_connected: "{platform} ad spend is missing, so ROAS can look too high and CPA too low. Connect {platform} in TrackBee."
+  };
+  const REASONS = {
+    claim_reason: {
+      not_supported_yet: "TrackBee does not yet retrieve this channel's platform-attributed orders",
+      not_connected: "Connect this platform to see its attributed orders",
+      reconnect_needed: "Reconnect this platform in TrackBee to see its attributed orders",
+      read_failed: "This platform's attributed orders could not be retrieved",
+      not_reported_by_platform: "This platform reported no attributed order count for this period",
+      still_reading: "Still syncing this platform's attributed orders",
+      not_available: "Platform-attributed orders are not available for this period"
+    },
+    // An ad account TrackBee cannot read, in the words TrackBee Insights uses. `spend_reason` speaks for a spend and
+    // for POAS, `roas_reason` and `cpa_reason` for a ROAS or CPA that is short of spend, `spend_dash` for any of them
+    // shown as a dash. `claim_short` speaks for platform orders and revenue that are shown but not whole, and
+    // `claim_gone` for those that are not there at all.
+    spend_reason: SPEND_REASON,
+    roas_reason: { ...SHORT_RATIO,
+      account_removed: "Doesn't include spend from a {platform} ad account that's no longer connected, so your actual ROAS may be lower. Reconnect it to include new spend."
+    },
+    cpa_reason: { ...SHORT_RATIO,
+      account_removed: "Doesn't include spend from a {platform} ad account that's no longer connected, so your actual CPA may be higher. Reconnect it to include new spend."
+    },
+    spend_dash: { ...SPEND_REASON,
+      account_removed: "A {platform} ad account is no longer connected, so its ad spend is missing. Reconnect it to include new spend."
+    },
+    claim_short: {
+      reconnect_needed: "Some orders attributed by {platform} are missing. Reconnect {platform} in TrackBee.",
+      not_connected: "Some orders attributed by {platform} are missing. Connect {platform} in TrackBee.",
+      account_removed: "Some orders attributed by {platform} are missing. Reconnect {platform} in TrackBee."
+    },
+    claim_gone: {
+      reconnect_needed: "Reconnect {platform} in TrackBee to see its attributed orders.",
+      not_connected: "Connect {platform} in TrackBee to see its attributed orders.",
+      account_removed: "A {platform} ad account is no longer connected, so its attributed orders are missing. Reconnect it to include new orders."
+    },
+    "overlap_on_reports.unavailable_reason": {
+      matching_not_ready: "Order matching is not ready yet", matching_failed: "Order matching failed",
+      no_matched_days: "No days with matched orders", no_matched_claims: "No matched platform conversions",
+      too_few_matched_orders: "Too few matched orders", report_missing: "A platform report is missing",
+      no_orders: "No orders in this period"
+    }
+  };
+  const LEVELS = { campaign: "campaigns", adset: "ad sets", ad: "ads" };
+  // Parts of an answer that limit what it says. Each is shown as TrackBee wrote it. A third entry is the wording for a
+  // marker that is only true or false.
+  const NOTES = [
+    ["range.message", "Still counting"], ["status", "Status"], ["retrieval_status", "Retrieval status"],
+    ["baseline_note", "Anomaly check"], ["no_results", "No results"],
+    ["errors", "Account errors"], ["unavailable", "Not available"], ["withheld", "Withheld"],
+    ["days_not_ready", "Days not ready"], ["days_live", "Provisional days"],
+    ["figures_from", "Figures start on"], ["figures_through", "Figures run through"], ["late_days", "Days still being counted"],
+    ["date_end_requested", "Period cut short, asked up to"], ["metrics_degraded", "Reduced metrics"],
+    ["retrieving_accounts", "Still retrieving"], ["partial_accounts", "Accounts with missing dates"],
+    ["platform_figures.reconnect", "Reconnect in TrackBee"], ["platform_figures.failure", "Platform figures"],
+    ["days.figures_cover", "Days covered"], ["days.failure", "Calculation"], ["level_figure_notes", "Note"],
+    ["conversion.rate_is_stale", "Exchange rate", "TrackBee used an exchange rate that is older than usual."],
+    ["revenue_basis.days_without_basis", "Days on gross revenue including VAT"],
+    ["covers_all_campaigns_with_activity", "Campaigns"]
+  ];
+  const PLAN_LINK = "https://app.trackbee.io/settings/subscription";
+
+  const readBlock = (id) => JSON.parse(document.getElementById(id).textContent);
+  const get = (object, path) => path.split(".").reduce((value, key) => (value == null ? undefined : value[key]), object);
+  // An empty list is no value either: an asset group without headlines, a path without a click.
+  const present = (value) => value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
+
+  // TrackBee's tools answer in one of two shapes: the store and platform tools put the object in `result`, the
+  // Insights (attribution) tools answer the object itself. A pasted answer may be either, so the page reads both.
+  // Which shape each tool uses is listed in its report's SKILL.md.
+  function unwrap(answer) {
+    const inner = answer && answer.result;
+    const wrapped = inner && typeof inner === "object" && !Array.isArray(inner) && Object.keys(answer).length === 1;
+    return wrapped ? inner : answer;
+  }
+
+  // Everything TrackBee or the store wrote goes in as text, never as markup.
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // ---------- formatting ----------
+
+  const number = (value, min, max) =>
+    new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max }).format(value);
+
+  // The most decimals to show: the usual number for that kind of figure (two for a ratio, one for a percentage, the
+  // currency's own for money), and more only when a value that is not zero would otherwise read as zero, so 0.04% stays
+  // 0.04%. The most is 20 decimals: a value smaller than that still reads as zero.
+  function places(value, usual) {
+    const size = Math.abs(Number(value));
+    let most = usual;
+    while (most < 20 && size !== 0 && size < 0.5 * Math.pow(10, -most)) most += 1;
+    return most;
+  }
+
+  // The en-US locale puts the currency symbol in front, whatever the currency.
+  // Without a currency code no symbol is assumed, and the page says the currency is unknown.
+  function money(value, code) {
+    if (!/^[A-Z]{3}$/.test(code || "")) return number(value, 2, places(value, 2)) + " (currency not returned)";
+    const style = { style: "currency", currency: code };
+    const usual = new Intl.NumberFormat("en-US", style).resolvedOptions().maximumFractionDigits;
+    return new Intl.NumberFormat("en-US",
+      Object.assign(style, { minimumFractionDigits: usual, maximumFractionDigits: places(value, usual) })).format(value);
+  }
+
+  // Ad platform rows are in their ad account's currency, which can differ from the store's.
+  function accountCurrency(row, answer) {
+    if (row && row.ad_account_currency) return row.ad_account_currency;
+    if (answer.ad_account_currency) return answer.ad_account_currency;
+    const accounts = answer.ad_accounts || [];
+    const id = (row && row.ad_account_id) || answer.ad_account_id;
+    const account = accounts.find((one) => one.ad_account_id === id) || (accounts.length === 1 ? accounts[0] : null);
+    return account ? account.ad_account_currency : null;
+  }
+
+  // A plain date is a calendar day and never shifts. A moment in time is shown in the store's timezone.
+  function date(value, zone) {
+    const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const moment = new Date(dayOnly ? value + "T00:00:00Z" : value);
+    if (Number.isNaN(moment.getTime()) || (!dayOnly && !zone)) return value;
+    const options = { day: "numeric", month: "short", year: "numeric", timeZone: dayOnly ? "UTC" : zone };
+    return new Intl.DateTimeFormat("en-US", options).format(moment);
+  }
+
+  // A field's format can depend on another field, for example an anomaly's value on its metric.
+  const formatName = (format, row) => (typeof format === "object" ? format[row[format.by]] || format.else : format || "text");
+
+  const NUMERIC = ["cents", "money", "ad_money", "count", "ratio", "share", "percent"];
+  const RATES = ["share", "percent"];
+
+  function show(value, format, row, answer, zone) {
+    if (NUMERIC.includes(format) && !Number.isFinite(Number(value))) return String(value);
+    switch (format) {
+      case "cents": return money(value / 100, answer.currency || answer.store_currency);
+      case "money": return money(value, answer.currency || answer.store_currency);
+      case "ad_money": return money(value, accountCurrency(row, answer));
+      case "count": return number(value, 0, places(value, 2));
+      case "ratio": return number(value, 2, places(value, 2));
+      case "share": return number(value * 100, 1, places(value * 100, 1)) + "%";
+      case "percent": return number(value, 1, places(value, 1)) + "%";
+      case "yesno": return value ? "Yes" : "No";
+      case "date": return date(value, answer.store_timezone || zone);
+      case "name": return NAMES[value] || String(value);
+      case "path": return [].concat(value).map((step) => NAMES[step] || step).join(" → ");
+      case "list": return [].concat(value).map((item) => (item && item.text) || item).join("; ");
+      default: return String(value);
+    }
+  }
+
+  // The change between the two periods. A figure changes by a percentage, and a percentage against zero or less means
+  // nothing, so the page says that instead. A rate is already a percentage, so it changes by percentage points: 84.6% to
+  // 100.0% is +15.4 pp, not +18.2%. Null when either value is missing or is not a number.
+  function change(current, previous, format) {
+    if (!present(current) || !present(previous)) return null;
+    const before = Number(previous);
+    const difference = Number(current) - before;
+    if (!Number.isFinite(difference)) return null;
+    let moved = format === "share" ? difference * 100 : difference;
+    let unit = " pp";
+    if (!RATES.includes(format)) {
+      if (before === 0) return { why: "No percentage: earlier value is 0" };
+      if (before < 0) return { why: "No percentage: earlier value is below 0" };
+      moved = (difference / before) * 100;
+      unit = "%";
+    }
+    const size = number(Math.abs(moved), 1, places(moved, 1));
+    const sign = size === "0.0" ? "" : moved > 0 ? "+" : "−";
+    return { shown: sign + size + unit };
+  }
+
+  // TrackBee's own markers that an answer does not fully cover its period. When either side of a comparison
+  // carries one, the page shows no change. The markers are only read, never worked out here.
+  const some = (value) => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+  const notReady = (value) => present(value) && value !== "ready";
+  const GAPS = [
+    ["status", notReady, "figures are not fully calculated"],
+    ["retry_after_seconds", present, "figures are still being calculated"],
+    ["days.recalculating_after_improvement", some, "figures are being recalculated"],
+    ["days_live", some, "figures are still being counted"],
+    ["days.days_live", some, "figures are still being counted"],
+    ["late_days", some, "figures are still being counted"],
+    ["figures_from", some, "not every day is included"],
+    ["figures_through", some, "not every day is included"],
+    ["days.figures_cover", some, "not every day is included"],
+    ["days_not_ready", some, "not every day is included"],
+    ["unavailable", some, "some figures are not available"],
+    ["revenue_basis.days_without_basis", some, "some days are on another revenue basis"],
+    ["revenue_basis.days_without_profit_basis", some, "some days have no profit figure"]
+  ];
+
+  // The last day an answer's figures really reach, when that is before the day asked for: "" when they reach it, null
+  // when TrackBee says no day asked for is complete yet. Days TrackBee counts live are in the figures, so they are not
+  // cut off at the last complete day; the page's provisional note covers them.
+  function endOf(entry) {
+    const answer = entry && entry.answer;
+    const asked = entry && entry.arguments && entry.arguments.end_date;
+    if (!answer || !asked) return "";
+    const live = some(answer.days_live) || some(get(answer, "days.days_live"));
+    if (!answer.figures_through && !live && answer.data_through === null) return null;
+    const last = answer.figures_through || (!live && answer.data_through) || answer.date_end;
+    return last && last < asked ? last : "";
+  }
+
+  // How many days a call asked for, from its own arguments, or null when it names no dates.
+  function daysAsked(entry) {
+    const { start_date: start, end_date: end } = (entry && entry.arguments) || {};
+    const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+    return Number.isFinite(days) ? days : null;
+  }
+
+  // One short reason why two periods are not compared, or "" when they can be.
+  function notComparable(sides) {
+    // A change between periods of different lengths would read as growth or decline that never happened.
+    const [now, before] = sides.map(([entries]) => daysAsked(entries[0]));
+    if (now !== null && before !== null && now !== before) {
+      // Named in the same order as the date line above: this period first, then the earlier one.
+      const days = (count) => count + (count === 1 ? " day" : " days");
+      return "Not comparable: this period has " + days(now) + ", " + sides[1][1] + " has " + days(before) + ".";
+    }
+    for (const [entries, period] of sides) {
+      for (const entry of entries) {
+        const last = endOf(entry);
+        if (last !== "") return "Not comparable: " + (last ? "figures run only to " + date(last) : "no day is complete yet") + " in " + period + ".";
+        const gap = GAPS.find(([path, marks]) => marks(get(entry.answer, path)));
+        if (gap) return "Not comparable: " + gap[2] + " in " + period + ".";
+      }
+    }
+    return "";
+  }
+
+  // ---------- notes and refusals ----------
+
+  function describe(value) {
+    if (value === undefined || value === null || value === false || value === "" || value === 0) return "";
+    if (value === true) return "yes";
+    if (typeof value === "string") {
+      // Codes such as not_connected read as words, plain dates name their month, sentences stay as written.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return date(value);
+      return NAMES[value] || (/^[a-z]+(_[a-z]+)+$/.test(value) ? value.replace(/_/g, " ") : value);
+    }
+    if (Array.isArray(value)) return value.map(describe).filter(Boolean).join("; ");
+    if (typeof value !== "object") return String(value);
+    if (value.detail) return value.detail;
+    if (value.message) return [value.platform || value.ad_account_id, value.message].filter(Boolean).join(": ");
+    return Object.entries(value).map(([key, item]) => [key.replace(/_/g, " "), describe(item)])
+      .filter(([, text]) => text).map(([key, text]) => key + ": " + text).join(", ");
+  }
+
+  // The plan link shows on the first notice that needs it, once per report.
+  let planLinked = false;
+  // The channels whose spend and claims are missing because their connection is broken.
+  let broken = new Set();
+
+  function alert(title, text, refusedByPlan) {
+    const box = el("div", "hc-alert" + (refusedByPlan === false ? " hc-alert--destructive" : ""));
+    box.append(el("p", "hc-alert__title", title), el("p", "", text));
+    if (refusedByPlan && !planLinked) {
+      planLinked = true;
+      const link = el("a", "", "Available on a higher TrackBee plan, see subscription settings");
+      link.href = PLAN_LINK;
+      link.rel = "noopener";
+      link.target = "_blank";
+      box.append(link);
+    }
+    return box;
+  }
+
+  // Connections TrackBee reports as broken, so every report says which platform to reconnect, also the ones that only
+  // show TrackBee's own figures for it. `rows` holds the channels whose missing spend and claims that explains.
+  function connections(setup, answers) {
+    const notices = new Map();
+    const rows = new Set();
+    for (const [key, state] of Object.entries((setup && setup.platforms) || {})) {
+      const channel = key === "google_ads" ? "google" : key;
+      const name = NAMES[channel] || channel;
+      // A reporting failure (a sign-in or Snapchat's statistics) can fail on its own, apart from the connection that
+      // sends conversions.
+      const signIn = [].concat(state.errors || [])
+        .some((code) => code === "OAUTH_REFRESH_TOKEN_INVALID" || code === "AD_ACCOUNT_CREDENTIALS_INVALID"
+          || code === "STATISTICS_RETRIEVAL_FAILED");
+      if (state.connection_broken === true || signIn) {
+        notices.set(channel, name + ": TrackBee reports this connection as broken. " + name
+          + " figures may be missing or incomplete until you reconnect it.");
+        // Snapchat's connection_broken is about sending conversions; its reporting has its own sign-in.
+        if (signIn || channel !== "snapchat") rows.add(channel);
+      } else if (Number(state.accounts_broken) > 0) {
+        notices.set(channel, name + ": " + state.accounts_broken + " of " + state.accounts_total
+          + " ad accounts have a broken connection. Their figures may be missing until you reconnect them.");
+      }
+    }
+    for (const answer of answers) {
+      for (const state of [].concat(get(answer, "platform_figures.platforms") || [])) {
+        if (state.reconnect !== true || notices.has(state.platform)) continue;
+        const name = NAMES[state.platform] || state.platform;
+        notices.set(state.platform, state.failure || "Reconnect " + name + " in TrackBee.");
+      }
+    }
+    return { notices: [...notices.values()], rows };
+  }
+
+  // TrackBee's `withheld` entry in words, the same causes Insights names.
+  function heldBack(entry) {
+    const platform = NAMES[entry.platform] || entry.platform;
+    if (entry.cause === "catalog_out_of_date") return "TrackBee is syncing " + platform + " campaigns";
+    if (entry.cause === "store_tagging") return platform + " tracking parameters are missing campaign and ad IDs";
+    return platform + " tracking parameters are missing ad IDs";
+  }
+
+  // `period` names which side of a comparison the notes belong to, so a coverage note never reads as if it
+  // described the other period.
+  function notesFor(entries, seen, period) {
+    const boxes = [];
+    // refusedByPlan is true or false for a refusal, and left out for a note.
+    const add = (plainTitle, text, refusedByPlan) => {
+      // A refusal is about the store's plan or connection, not one period, so it is never split per period.
+      const title = period && refusedByPlan === undefined ? period + ": " + plainTitle : plainTitle;
+      const key = title + "|" + text;
+      if (text && !seen.has(key)) { seen.add(key); boxes.push(alert(title, text, refusedByPlan)); }
+    };
+    // Strip the tool wrapper while keeping the reason TrackBee returned.
+    const reason = (error) => String(error).replace(/^Error executing tool(?:\s+[^:]+)?:\s*/i, "").trim() || "No reason was returned.";
+    // Refusals by plan share one box, so the plan line appears once per section.
+    const byPlan = new Set(entries.filter((entry) => entry.error && entry.plan_refused === true)
+      .map((entry) => reason(entry.error)));
+    if (byPlan.size) add("Not included in your plan", [...byPlan].join(" "), true);
+    for (const entry of entries) {
+      if (entry.error && entry.plan_refused !== true) {
+        const text = reason(entry.error);
+        add(/\breconnect(?:ed)?\b/i.test(text) ? "Reconnect in TrackBee" : "TrackBee did not answer", text, false);
+      }
+      if (entry.message) add("From TrackBee", String(entry.message));
+      for (const [path, title, wording] of NOTES) {
+        const value = entry.answer ? get(entry.answer, path) : undefined;
+        if (path === "covers_all_campaigns_with_activity") {
+          if (value === false) add(title, "Not every campaign with activity is listed.");
+        } else if (path === "withheld") {
+          for (const held of [].concat(value || [])) {
+            const levels = [].concat(held.levels || []).map((level) => LEVELS[level] || level);
+            const listed = levels.length > 1 ? levels.slice(0, -1).join(", ") + " and " + levels[levels.length - 1] : levels[0];
+            add(title, heldBack(held) + ". TrackBee shows no attributed figures for its " + listed + ".");
+          }
+        } else if (path === "level_figure_notes") {
+          // One note per platform, shown only for platforms with rows here, so a store never reads about one it lacks.
+          const listed = new Set(Object.values(get(entry.answer, "performance") || {})
+            .flatMap((rows) => [].concat(rows || []).map((row) => row && row.platform)));
+          for (const [platform, text] of Object.entries(value || {})) if (listed.has(platform)) add(title, String(text));
+        } else if (wording) {
+          if (value === true) add(title, wording);
+        } else if (path === "no_results" && value && value.reason) {
+          // A label means the call read one campaign, picked because it spent. "No activity" would be wrong about
+          // it, and the table says the read came back empty. Any other reason still shows, with the campaign's name.
+          if (!entry.label) add(title, String(value.reason));
+          else if (value.code !== "no_activity") add(title, "Campaign \"" + entry.label + "\": " + value.reason);
+        } else if (!((path === "status" || path === "retrieval_status") && value === "ready")) {
+          add(title, describe(value));
+        }
+      }
+    }
+    return boxes;
+  }
+
+  // ---------- sections ----------
+
+  // The platforms an answer's `never_connected` list speaks for.
+  const LISTED_WHEN_NEVER_CONNECTED = ["meta", "google", "tiktok", "pinterest"];
+
+  // The sentences a figure takes, by what it is and whether there is a number to speak about.
+  function wordsFor(path, value, code) {
+    if (path.startsWith("claimed.")) return present(value) ? REASONS.claim_short : REASONS.claim_gone;
+    if (!present(value)) return REASONS.spend_dash;
+    // A ROAS of 0.00, or below it after refunds, has no lower one to warn of after a removed account.
+    if (path.endsWith("roas") && !(code === "account_removed" && Number(value) < 0.005)) return REASONS.roas_reason;
+    if (path.endsWith("cpa")) return REASONS.cpa_reason;
+    // Spend, and POAS, which the dashboard also gives the spend sentence.
+    return REASONS.spend_reason;
+  }
+
+  // Why a row figure is short or missing because an ad account behind it cannot be read, or "". The field's `gap` in
+  // this report's sections list names the row's member with TrackBee's code: `spend_reason` for the row's own ad
+  // account on campaign and ad rows, `claim_reason` on channel rows. Other claim codes only explain an empty claim.
+  function gapOf(field, row, answer) {
+    if (!row || !field.gap) return "";
+    const code = get(row, field.gap);
+    if (!Object.hasOwn(REASONS.spend_reason, code)) return "";
+    const platform = row.channel || row.platform;
+    // A channel the store never connected reads not_connected too, and its 0 is a real 0. A channel with a spend is
+    // short only when `never_connected` covers the platform and does not name it.
+    if (present(row.spend) && field.gap === "claim_reason" && code === "not_connected"
+      && !(LISTED_WHEN_NEVER_CONNECTED.includes(platform) && answer.never_connected
+        && !answer.never_connected.includes(platform))) return "";
+    return wordsFor(field.path, get(row, field.path), code)[code].replaceAll("{platform}", NAMES[platform] || platform);
+  }
+
+  // Why there is no figure, never a zero or a guess: TrackBee's own reason when the field names one, then an ad
+  // account that cannot be read, then what the field itself says about a missing value in this report's sections list.
+  function missing(field, row, answer) {
+    const item = row || answer;
+    // An empty string is the platform saying there is none, for example an ad without text.
+    if (field.empty && get(item, field.path) === "") return field.empty;
+    if (row && row.withheld === true && field.path.includes("models.")) {
+      const held = [].concat(answer.withheld || []).find((one) => one.platform === row.platform);
+      if (held) return heldBack(held);
+    }
+    const byPlatform = row && field.missing_by_platform && field.missing_by_platform[row.platform || row.channel];
+    // `projection: "observe"` is TrackBee's own word that this plan's answer carries no ratios.
+    const notInPlan = field.plan && answer.projection === "observe";
+    // A cost over TrackBee's own count of 0 is empty whatever the ad account says.
+    const noOwnCount = field.over && field.over.startsWith("models.") && present(get(item, field.over))
+      && Number(get(item, field.over)) === 0;
+    const gap = byPlatform || notInPlan || noOwnCount ? "" : gapOf(field, row, answer);
+    // A gap names its platform, so it speaks before the same code read as the field's reason. Another reason, such
+    // as clicks that named no campaign, leaves the figure empty by itself and comes first.
+    const code = field.reason ? get(item, field.reason) : undefined;
+    const reason = (REASONS[field.reason] || {})[code] || describe(code).replace(/_/g, " ");
+    if (reason && !(gap && field.reason === field.gap)) return reason.charAt(0).toUpperCase() + reason.slice(1);
+    if (gap) return gap;
+    // Channel rows name their platform `channel`, campaign and ad rows `platform`.
+    const channel = row && (row.channel || row.platform);
+    if (broken.has(channel) && !present(row.spend) && /^(spend$|claimed\.|ratios\.)/.test(field.path)
+      && !/profit|coverage/.test(field.path)) return "Reconnect " + (NAMES[channel] || channel) + " in TrackBee";
+    // A ratio over nothing has no value: `over` names what it divides by, `zero` says there was none.
+    if (field.over && present(get(item, field.over)) && Number(get(item, field.over)) === 0) return field.zero;
+    if (byPlatform) return byPlatform;
+    if (notInPlan) return "Unavailable";
+    return field.missing || "Not returned by TrackBee";
+  }
+
+  // The line under a figure that has an earlier period: the change and the earlier value, so both periods can be
+  // read. TrackBee marks an incomplete period, and then the earlier value shows without a change.
+  function versus(current, previous, comparable, shown, label, sharedNegative, format) {
+    if (!present(previous)) return "No value for " + label;
+    const moved = comparable ? change(current, previous, format) : null;
+    const earlier = label + ": " + shown;
+    if (!moved) return earlier;
+    return moved.why ? (sharedNegative && Number(previous) < 0 ? earlier : moved.why + " · " + earlier) : moved.shown + " · " + earlier;
+  }
+
+  // `spendShort` says ad spend is not whole in one of the two periods: a figure worked out from it (`gap` in the
+  // sections list) then shows the earlier value without a change, as tables do. The other figures keep theirs.
+  function figures(section, main, compare, comparable, zone, spendShort) {
+    // `only_when` names the answer's own marker for whether a figure was worked out at all. Without it, the zeros and
+    // falses TrackBee fills in are not values.
+    const valueOf = (field) => (field.only_when && !get(main.answer, field.only_when) ? null : get(main.answer, field.path));
+    // When nothing in the section has a value, one line with the reason replaces a row of empty cards.
+    if (section.fields.every((field) => !present(valueOf(field)))) {
+      return el("p", "tb-muted", missing(section.fields[0], null, main.answer));
+    }
+    const grid = el("div", "tb-figures");
+    for (const field of section.fields) {
+      let value = valueOf(field);
+      let why = null;
+      // A count of zero means nothing when TrackBee says it did not look, for example a day it never compared.
+      if (field.not_compared && Number(value) === 0 && get(main.answer, field.not_compared)) {
+        value = null;
+        why = "Not compared";
+      }
+      const card = el("div", "hc-card");
+      card.append(el("p", "hc-card__title", field.label));
+      const format = formatName(field.format, main.answer);
+      card.append(present(value)
+        ? el("p", "tb-value", show(value, format, null, main.answer, zone))
+        : el("p", "tb-missing", why || missing(field, null, main.answer)));
+      if (compare && present(value) && NUMERIC.includes(format)) {
+        const earlier = compare[0] && compare[0].answer;
+        const previous = earlier ? get(earlier, field.compare_path || field.path) : undefined;
+        const shown = present(previous) ? show(previous, format, null, earlier, zone) : "";
+        const changes = comparable && !(spendShort && field.gap === "ad_spend");
+        card.append(el("p", "tb-change", versus(value, previous, changes, shown, section.compare.label, false, format)));
+      }
+      grid.append(card);
+    }
+    return grid;
+  }
+
+  // Rows of every answer with the section's name, since a report may read one name more than once.
+  const rowsOf = (entries, path) => entries.flatMap((entry) =>
+    [].concat(get(entry.answer, path) || []).map((row) => ({ row, entry })));
+
+  // A campaign list's rows per ad account currency. Null stands for a currency TrackBee did not return.
+  function currenciesOf(rows) {
+    const counts = new Map();
+    for (const { row, entry } of rows) {
+      const code = accountCurrency(row, entry.answer) || null;
+      counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    return counts;
+  }
+
+  // Amounts in different currencies can be ranked only by TrackBee's own amount in the store's currency, and only
+  // when the list holds every campaign with activity: TrackBee picks the listed ones by the unconverted amount.
+  const comparableSpend = (rows, path) => Boolean(path) && rows.every(({ row, entry }) => present(get(row, path))
+    && entry.answer.store_currency && entry.answer.covers_all_campaigns_with_activity === true);
+
+  // What a ranked table may claim about its rows. `order` is set when the page lists them in another order than the
+  // tool returned, so that the order matches the claim.
+  function topList(section, rows) {
+    const noun = (count) => section.top.noun + (count === 1 ? "" : "s");
+    const top = "Top " + rows.length + " " + noun(rows.length) + " by " + section.top.by;
+    const unranked = "First " + rows.length + " " + noun(rows.length) + " as TrackBee returns them";
+    const spend = section.top.by === "spend" && section.fields.find((field) => field.path === "spend");
+    if (!spend) return { text: top };
+    // TrackBee's attribution rows are in one currency, except money it had no exchange rate for.
+    if (spend.format !== "ad_money") {
+      return { text: rows.some(({ entry }) => some(entry.answer.missing_rates)) ? unranked : top };
+    }
+    const codes = currenciesOf(rows);
+    if (codes.has(null)) return { text: unranked };
+    if (codes.size === 1) return { text: top + " in " + [...codes.keys()][0] };
+    const path = section.top.store_spend;
+    if (comparableSpend(rows, path)) {
+      return {
+        text: top + ", ranked by the amount in " + rows[0].entry.answer.store_currency,
+        order: [...rows].sort((a, b) => Number(get(b.row, path)) - Number(get(a.row, path)))
+      };
+    }
+    // The tool's order ranks by the bare number, so within each currency the listed rows are still its largest.
+    return {
+      text: "Top " + noun(2) + " by spend in each currency: "
+        + [...codes].map(([code, count]) => count + " in " + code).join(", ")
+        + ". Amounts in different currencies are not ranked against each other."
+    };
+  }
+
+  // A table of one picked campaign claims "highest-spend". Across currencies that is true only within the picked
+  // campaign's own currency, so the title names it.
+  function titleOf(section, own, campaigns) {
+    const listed = rowsOf(campaigns, "campaigns");
+    if (currenciesOf(listed).size < 2 || comparableSpend(listed, section.store_spend)) return section.title;
+    const picked = rowsOf(own, section.rows)[0] || (own[0] && { row: null, entry: own[0] });
+    const code = picked && accountCurrency(picked.row, picked.entry.answer);
+    return code ? section.title + " in " + code : section.title.replace("highest-spend ", "");
+  }
+
+  // Orders TrackBee credits to a platform but could not place on a campaign, ad set or ad. Without them a row's 0.00
+  // reads as "brought nothing".
+  function unassigned(section, entries) {
+    const lines = [];
+    for (const { answer } of entries) {
+      const level = { campaign: "a campaign", adset: "an ad set", ad: "an ad" }[answer.performance_level];
+      const held = [].concat(get(answer, section.unassigned) || []).map((credit) => {
+        const figures = get(credit, "models.last_touch");
+        if (!figures || (!Number(figures.orders) && !Number(figures.revenue))) return "";
+        return (NAMES[credit.platform] || credit.platform) + " " + show(figures.orders, "count", null, answer)
+          + (Number(figures.orders) === 1 ? " order" : " orders")
+          + " (" + show(figures.revenue, "money", null, answer) + " revenue)";
+      }).filter(Boolean);
+      if (held.length) {
+        lines.push(el("p", "tb-muted", "Credited by last click but not assigned to " + (level || "a campaign") + ": "
+          + held.join(", ") + ". The named rows below do not include these, so a 0.00 there means no credited return,"
+          + " not proof of no return."));
+      }
+    }
+    return lines;
+  }
+
+  function table(section, entries, compare, comparable, zone) {
+    const rows = rowsOf(entries, section.rows);
+    if (!rows.length) {
+      // A read of one campaign that returned nothing names that campaign.
+      const read = section.read ? entries.filter((entry) => entry.label) : [];
+      if (read.length) {
+        return el("p", "tb-muted", [...new Set(read.map((entry) => entry.label))]
+          .map((label) => "The " + section.read + " read for the campaign \"" + label + "\" came back empty.")
+          .join(" "));
+      }
+      const looked = !(section.not_compared && entries.some((entry) => get(entry.answer, section.not_compared)));
+      return el("p", "tb-muted", looked
+        ? section.empty || "TrackBee returned no rows for these dates."
+        : "TrackBee did not compare these days. The note above says why.");
+    }
+    const earlier = new Map(rowsOf(compare || [], (section.compare && section.compare.rows) || section.rows)
+      .map((item) => [item.row[section.key], item]));
+    const columns = (section.group ? [{ path: "_group", label: section.group }] : []).concat(section.fields);
+    const value = (item, column) => (column.path === "_group" ? item.entry.label : get(item.row, column.path));
+
+    const container = el("div");
+    let listed = rows;
+    if (section.top) {
+      // These rows are the tool's first page, so the table is a top list and says how long it is.
+      // The row for clicks TrackBee could not place on a campaign or ad is not one of them.
+      const ranked = rows.filter(({ row }) => row.untagged !== true);
+      if (ranked.length) {
+        const list = topList(section, ranked);
+        container.append(el("p", "tb-muted", list.text));
+        if (list.order) listed = list.order.concat(rows.filter(({ row }) => row.untagged === true));
+      }
+    }
+    if (section.unassigned) container.append(...unassigned(section, entries));
+    const sharedNegative = comparable && compare && rows.some((item) => {
+      const before = earlier.get(item.row[section.key]);
+      return before && section.fields.some((column) => present(value(item, column))
+        && NUMERIC.includes(formatName(column.format, item.row)) && !RATES.includes(formatName(column.format, item.row))
+        && present(get(before.row, column.path)) && Number(get(before.row, column.path)) < 0);
+    });
+    if (sharedNegative) container.append(el("p", "tb-muted", "No percentage change is shown when the earlier value is below 0."));
+    // A reason that would repeat in several cells is said once above the table; those cells show a dash that
+    // still carries the reason for screen readers. The plan dash has its own note in the section already.
+    const reasonCount = new Map();
+    for (const item of rows) for (const column of columns) {
+      if (present(value(item, column))) continue;
+      const why = missing(column, item.row, item.entry.answer);
+      reasonCount.set(why, (reasonCount.get(why) || 0) + 1);
+    }
+    const generic = (why) => why === "Unavailable" || why === "Not returned by TrackBee" || why === "Not compared";
+    const sharedReasons = [...reasonCount].filter(([why, count]) => count > 1 && !generic(why)).map(([why]) => why);
+    // An ad account that cannot be read is always said above the table. A figure that is still shown, this period's
+    // or the earlier one's, keeps its value and carries the reason's number. An empty one is a dash with that number.
+    const gapReasons = new Set();
+    for (const item of rows) {
+      const before = compare ? earlier.get(item.row[section.key]) : undefined;
+      for (const column of columns) {
+        const gap = gapOf(column, item.row, item.entry.answer);
+        const shown = present(value(item, column));
+        if (gap && (shown || missing(column, item.row, item.entry.answer) === gap)) gapReasons.add(gap);
+        if (before && shown && NUMERIC.includes(formatName(column.format, item.row))) {
+          const earlierGap = gapOf(column, before.row, before.entry.answer);
+          if (earlierGap) gapReasons.add(earlierGap);
+        }
+      }
+    }
+    // With more than one reason, or with marked figures, the reasons are numbered, so each cell says which is its own.
+    const reasons = [...new Set([...sharedReasons, ...gapReasons])];
+    const reference = (why) => "(" + (reasons.indexOf(why) + 1) + ")";
+    const numbered = reasons.length > 1 || gapReasons.size > 0;
+    const dash = (why) => (numbered && reasons.includes(why) ? "- " + reference(why) : "-");
+    for (const why of reasons) {
+      container.append(el("p", "tb-muted", (gapReasons.has(why) ? reference(why) : dash(why)) + " " + why));
+    }
+    const mark = (why) => {
+      const marker = el("span", "tb-muted", " " + reference(why));
+      marker.title = why;
+      marker.setAttribute("aria-label", why);
+      return marker;
+    };
+    const hint = el("p", "tb-scroll-hint", "Scroll sideways to see more columns →");
+    hint.hidden = true;
+    const wrapper = el("div", "tb-scroll");
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute("role", "region");
+    wrapper.setAttribute("aria-label", section.title + " table, scroll sideways for more columns");
+    const grid = el("table", "hc-table");
+    grid.setAttribute("aria-label", section.title);
+    const headRow = grid.createTHead().insertRow();
+    const body = grid.createTBody();
+
+    function draw(list) {
+      body.replaceChildren();
+      for (const item of list) {
+        const line = body.insertRow();
+        for (const column of columns) {
+          const cell = line.insertCell();
+          const current = value(item, column);
+          const format = formatName(column.format, item.row);
+          if (NUMERIC.includes(format)) cell.classList.add("tb-numeric");
+          if (!present(current)) {
+            const why = missing(column, item.row, item.entry.answer);
+            const dashed = why === "Unavailable" || reasons.includes(why);
+            const marker = el("span", "tb-muted", dashed ? dash(why) : why);
+            if (dashed) {
+              marker.title = why === "Unavailable" ? "Unavailable on this plan" : why;
+              marker.setAttribute("aria-label", marker.title);
+            }
+            cell.append(marker);
+          } else if (format === "platform") {
+            const badge = el("span", "tb-platform");
+            const icon = document.getElementById("tb-icon-" + current);
+            if (icon) badge.append(icon.content.cloneNode(true));
+            badge.append(el("span", "", NAMES[current] || current));
+            cell.append(badge);
+          } else {
+            const figure = el("div", "", show(current, format, item.row, item.entry.answer, zone));
+            const gap = gapOf(column, item.row, item.entry.answer);
+            if (gap) figure.append(mark(gap));
+            cell.append(figure);
+          }
+          if (compare && present(current) && NUMERIC.includes(format)) {
+            const before = earlier.get(item.row[section.key]);
+            const previous = before ? get(before.row, column.path) : undefined;
+            const shown = present(previous) ? show(previous, format, before.row, before.entry.answer, zone) : "";
+            const line = el("div", "tb-change",
+              present(previous) ? versus(current, previous, comparable, shown, "was", sharedNegative, format) : "No earlier value");
+            const earlierGap = before ? gapOf(column, before.row, before.entry.answer) : "";
+            if (earlierGap) line.append(mark(earlierGap));
+            cell.append(line);
+          }
+        }
+      }
+    }
+
+    // Ad accounts can each have their own currency. Sorting those amounts together would rank one currency
+    // against another, so such a column does not sort.
+    const mixedCurrencies = (column) => column.format === "ad_money" && new Set(rows
+      .filter((item) => present(value(item, column)))
+      .map((item) => accountCurrency(item.row, item.entry.answer))).size > 1;
+
+    // Select a column header to sort by it, again to reverse. Missing values stay at the bottom.
+    for (const column of columns) {
+      const head = el("th");
+      if (rows.some((item) => NUMERIC.includes(formatName(column.format, item.row)))) head.classList.add("tb-numeric");
+      if (mixedCurrencies(column)) {
+        head.textContent = column.label;
+        headRow.append(head);
+        continue;
+      }
+      const button = el("button", "tb-sort", column.label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const direction = head.getAttribute("aria-sort") === "descending" ? 1 : -1;
+        for (const other of headRow.cells) other.removeAttribute("aria-sort");
+        head.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
+        draw([...rows].sort((a, b) => {
+          const left = value(a, column);
+          const right = value(b, column);
+          if (!present(left) || !present(right)) return present(left) ? -1 : present(right) ? 1 : 0;
+          const bothNumbers = Number.isFinite(Number(left)) && Number.isFinite(Number(right));
+          return direction * (bothNumbers ? left - right : String(left).localeCompare(String(right)));
+        }));
+      });
+      head.append(button);
+      headRow.append(head);
+    }
+    draw(listed);
+    wrapper.append(grid);
+    container.append(hint, wrapper);
+    // The hint follows the available width, including viewer resizing and rotation.
+    const updateHint = () => { hint.hidden = wrapper.scrollWidth <= wrapper.clientWidth; };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(updateHint).observe(wrapper);
+    else window.addEventListener("resize", updateHint);
+    requestAnimationFrame(updateHint);
+    return container;
+  }
+
+  // The dates an answer was asked for, taken from the call's own arguments.
+  function datesOf(entry, zone) {
+    const { start_date: start, end_date: end } = (entry && entry.arguments) || {};
+    if (!start || !end) return "";
+    return start === end ? date(start, zone) : date(start, zone) + " to " + date(end, zone);
+  }
+
+  function render() {
+    planLinked = false;
+    const spec = readBlock("tb-sections");
+    const report = readBlock("tb-report");
+    const store = report.store || {};
+    const zone = store.timezone;
+    const day = (value) => (value ? date(value, zone) : "");
+
+    document.title = spec.title + " | " + (store.name || "TrackBee");
+    document.getElementById("tb-title").textContent = spec.title;
+    document.getElementById("tb-store").textContent =
+      [store.name, store.currency, store.timezone].filter(Boolean).join(" · ");
+    const period = report.period || {};
+    const range = (start, end) => (start === end ? day(start) : day(start) + " to " + day(end));
+    const lines = [];
+    if (period.start) lines.push(range(period.start, period.end));
+    const all = (report.answers || []).map((entry) => Object.assign({}, entry, { answer: unwrap(entry.answer) }));
+    // The header gives the period asked for; when some figures stop earlier, it says so, and their section shows it.
+    const cuts = all.map(endOf).filter(Boolean).sort();
+    if (cuts.length) lines.push("some figures run only to " + day(cuts[0]));
+    if (report.read_at) lines.push("read " + day(report.read_at));
+    document.getElementById("tb-period").textContent = lines.join(" · ");
+
+    const named = (name) => all.filter((entry) => entry.name === name);
+    const answered = (list) => list.filter((entry) => entry.answer && !entry.error);
+    // A free trial note is about the whole page, so it shows once, at the top.
+    const sections = [...new Set(all.map((entry) => get(entry.answer, "insights_plan")).filter(Boolean))]
+      .map((text) => alert("Your plan", String(text)));
+    const setup = named(spec.connections).find((entry) => entry.answer && !entry.error);
+    const state = connections(setup && setup.answer, all.map((entry) => entry.answer).filter(Boolean));
+    broken = state.rows;
+    sections.push(...state.notices.map((text) => alert("Reconnect in TrackBee", text)));
+    const seenNotes = new Set();
+    for (const section of spec.sections) {
+      const own = named(section.answer);
+      const compareEntries = section.compare ? named(section.compare.answer) : [];
+      const related = (section.notes_from || []).flatMap(named);
+      // Store totals come from a tool with no gap marker, so their cards borrow the ad spend gaps of another answer. Only
+      // those: its other notes are about attribution and would read wrong over a total.
+      const cards = section.type === "figures";
+      const shared = cards ? own : own.concat(related);
+      const notes = compareEntries.length
+        ? notesFor(shared, seenNotes, "This period").concat(notesFor(compareEntries, seenNotes, "Earlier period"))
+        : notesFor(shared, seenNotes);
+      // Every card section keeps its own copy, apart from `seenNotes`: each spend card needs the reason beside it, and
+      // the tables below keep theirs. The title is the dashboard's for a total that is short of ad spend. A gap of the
+      // earlier period names its days, since "this period" alone would read as the current one.
+      const spendGaps = (names) => (names || []).flatMap(named)
+        .flatMap((entry) => [].concat(get(entry.answer, "unavailable") || []))
+        .filter((gap) => gap.part === "ad_spend").map(describe);
+      const short = cards && answered(own).length ? spendGaps(section.notes_from) : [];
+      const shortBefore = cards && answered(compareEntries).length ? spendGaps(section.compare.notes_from) : [];
+      const shortTitle = "Ad spend is not fully reported for this period.";
+      if (short.length) notes.push(alert(shortTitle, short.join(" ")));
+      if (shortBefore.length) {
+        notes.push(alert(datesOf(compareEntries[0], zone) + ": " + shortTitle, shortBefore.join(" ")));
+      }
+      // An optional section, such as a platform the store does not run, is left out when there is nothing to say.
+      if (section.optional && !own.length && !notes.length) continue;
+
+      const card = el("section", "tb-section");
+      const currentDays = daysAsked(own[0]);
+      const previousDays = daysAsked(compareEntries[0]);
+      card.append(el("h2", "", section.ranked_in ? titleOf(section, answered(own), answered(named(section.ranked_in))) : section.title));
+      const currentPeriod = get(own[0] && own[0].answer, "current.period");
+      const previousPeriod = get(own[0] && own[0].answer, "previous.period");
+      // Figures that stop early are labelled with the day they reach, never with the day asked for.
+      const reached = (entry, asked) => {
+        const last = endOf(entry);
+        if (last === null) return asked + " (no complete day yet)";
+        return last ? range(entry.answer.figures_from || entry.arguments.start_date, last) : asked;
+      };
+      const dates = currentPeriod && currentPeriod.start && currentPeriod.end
+        ? range(currentPeriod.start, currentPeriod.end) : reached(own[0], datesOf(own[0], zone));
+      const earlierDates = previousPeriod && previousPeriod.start && previousPeriod.end
+        ? range(previousPeriod.start, previousPeriod.end) : reached(compareEntries[0], datesOf(compareEntries[0], zone));
+      const noComparison = section.compare && section.compare.none_when_null
+        && answered(own).some((entry) => get(entry.answer, section.compare.none_when_null) === null);
+      // A comparison within one answer uses its own requested range, not the report header's dates.
+      const sameAnswer = section.compare && section.compare.answer === section.answer;
+      const comparisonDates = sameAnswer && !previousPeriod && currentDays !== null
+        ? "previous " + currentDays + (currentDays === 1 ? " day" : " days") : earlierDates;
+      if (dates) {
+        card.append(el("p", "tb-muted", comparisonDates && !noComparison
+          ? dates + ", compared with " + comparisonDates : dates));
+      }
+      let note = section.note || "";
+      // The full-month explanation is only true if the displayed comparison reaches last month's end.
+      if (note.startsWith("Last month is shorter")) {
+        const compared = named("overview_month")[0];
+        const previous = named("overview_previous_month_to_date")[0];
+        const lastMonth = named("overview_last_month")[0];
+        const comparedArgs = (compared && compared.arguments) || {};
+        const fullArgs = (own[0] && own[0].arguments) || {};
+        const previousArgs = (previous && previous.arguments) || {};
+        const lastArgs = (lastMonth && lastMonth.arguments) || {};
+        const dayAfterLast = new Date(Date.parse(lastArgs.end_date) + 86400000);
+        if (!previousArgs.start_date || !comparedArgs.start_date || comparedArgs.start_date !== fullArgs.start_date
+          || dayAfterLast.getUTCDate() !== 1 || previousArgs.start_date !== lastArgs.start_date
+          || previousArgs.end_date !== lastArgs.end_date || daysAsked(compared) !== daysAsked(previous)
+          || daysAsked(own[0]) === null || daysAsked(own[0]) <= daysAsked(compared)) note = "";
+      }
+      if (sameAnswer) note = note.replace(/Changes, where shown, are against the [^.]+\.\s*/, "");
+      if (noComparison) note = note.replace(/Changes, where shown, are against the [^.]+\.\s*/, "");
+      if (note) {
+        const details = el("details", "tb-explanation");
+        details.append(el("summary", "", "About these figures"), el("p", "", note));
+        card.append(details);
+      }
+      if (notes.length) {
+        const group = el("div", "tb-notices");
+        group.append(...notes);
+        card.append(group);
+      }
+      const usable = answered(own);
+      // compare stays null when the section compares nothing. With a gap, both periods show but no change.
+      let compare = section.compare ? answered(compareEntries) : null;
+      // TrackBee sends null for an earlier period that starts before it began collecting: one line, no changes.
+      const without = compare && section.compare.none_when_null;
+      if (without && usable.some((entry) => get(entry.answer, without) === null)) {
+        if (!seenNotes.has(section.compare.none_text)) {
+          seenNotes.add(section.compare.none_text);
+          card.append(el("p", "tb-muted", section.compare.none_text));
+        }
+        compare = null;
+      }
+      let gap = compare ? notComparable([[usable, "this period"], [compare, section.compare.label]]) : "";
+      // Another answer can say this period is not settled, for example the anomaly check on a day it did not compare.
+      const flag = compare && section.compare.withheld_by;
+      const said = flag ? answered(named(flag.answer)).map((entry) => get(entry.answer, flag.path)).find(present) : undefined;
+      if (said) gap = flag.text;
+      if (gap && usable.length) card.append(el("p", "tb-muted", gap));
+      const planGated = section.fields.some((field) => field.plan)
+        && usable.some((entry) => entry.answer.projection === "observe");
+      if (planGated && !seenNotes.has("plan-gated")) {
+        seenNotes.add("plan-gated");
+        card.append(alert("ROAS and CPA are not in this plan",
+          "TrackBee returns them on a plan with attribution.", true));
+      }
+      if (!usable.length) {
+        if (!notes.length) card.append(el("p", "tb-muted", own.some((entry) => entry.error)
+          ? "See the TrackBee notice above." : section.empty || "No answer from TrackBee is on this page for this section."));
+      } else if (section.type === "figures") {
+        const labelled = section.compare
+          ? Object.assign({}, section, { compare: Object.assign({}, section.compare, { label: comparisonDates || "earlier period" }) }) : section;
+        card.append(figures(labelled, usable[0], compare, !gap, zone, short.length + shortBefore.length > 0));
+      } else {
+        card.append(table(section, usable, compare, !gap, zone));
+      }
+      sections.push(card);
+    }
+    document.getElementById("tb-main").replaceChildren(...sections);
+  }
+
+  function start() {
+    try {
+      render();
+    } catch (error) {
+      // A data block that is missing or not valid JSON: say so instead of leaving the page empty.
+      document.getElementById("tb-main").replaceChildren(
+        alert("This report could not be shown", "Its data is missing or incomplete. Ask your assistant to build the report again."));
+      console.error(error);
+    }
+  }
+
+  // The data blocks come after this script, so wait until the whole file is read.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+}());
+</script>

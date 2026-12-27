@@ -1,0 +1,24 @@
+{
+  "name": "trackbee-skills",
+  "version": "1.2.2",
+  "description": "Analyze Shopify sales, ad performance and attribution using a separately connected TrackBee Insights server.",
+  "author": { "name": "TrackBee", "url": "https://www.trackbee.io" },
+  "homepage": "https://docs.trackbee.ai/docs/insights-mcp",
+  "repository": "https://github.com/EC-Solutions-Software/trackbee-skills",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "TrackBee Skills",
+    "shortDescription": "Shopify marketing analytics",
+    "longDescription": "Explore Shopify sales, compare ad performance with store orders and spot creative fatigue. Requires a separate TrackBee Insights connection and access to a store. Five skills also build a report page from those figures.",
+    "developerName": "TrackBee",
+    "category": "Productivity",
+    "capabilities": ["Analyze store and ad data", "Build HTML reports"],
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png",
+    "defaultPrompt": [
+      "Which of my ads are performing better than they appear in Ads Manager?",
+      "Which of my ads are losing effectiveness over time?",
+      "Am I reaching new people with my ads or repeatedly showing them to the same audience?"
+    ]
+  }
+}

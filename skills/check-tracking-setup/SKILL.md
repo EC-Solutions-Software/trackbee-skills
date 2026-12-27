@@ -17,7 +17,7 @@ Lead with the result — no preamble, no "I'll now...", no sales energy, no excl
 
 ## Step 1 — Which platforms
 
-Check **all seven platforms by default — do not ask.** Only narrow the check if the user named specific platforms (e.g. "is my Meta set up?" → check Meta only).
+Check **all eight platforms by default — do not ask.** Only narrow the check if the user named specific platforms (e.g. "is my Meta set up?" → check Meta only).
 
 ## Step 2 — Fetch the data
 
@@ -40,7 +40,7 @@ Pick exactly **one** status per platform. The icon signals what the client must 
 
 ### Decision rules (stop at the first match)
 
-Fields per platform: `connected`, `connection_broken`, `backup_token`, `errors`, `ad_account_ids` (not for GA4 and OpenAI), for Meta also `accounts_total` / `accounts_broken`, and for Microsoft Ads also `setup_incomplete`.
+Fields per platform: `connected`, `connection_broken`, `backup_token`, `errors`, `ad_account_ids` (not for GA4 and OpenAI), for Meta also `accounts_total` / `accounts_broken`, and for Microsoft Ads and Snapchat also `setup_incomplete`.
 
 1. **Not set up** — `connected: false` AND `connection_broken` is not true AND `setup_incomplete` is not true →
    ⚪ [Platform] — not set up. Add the setup guide link only as a plain offer, not a push:
@@ -50,10 +50,15 @@ Fields per platform: `connected`, `connection_broken`, `backup_token`, `errors`,
    - TikTok: → [Set up TikTok](https://help.trackbee.ai/en/articles/8885865-add-ad-accounts-pixels-to-trackbee#h_d3945767fa)
    - Pinterest: → [Set up Pinterest](https://help.trackbee.ai/en/articles/8885865-add-ad-accounts-pixels-to-trackbee#h_3ba36f921b)
    - Microsoft Ads: → [Set up Microsoft Ads](https://help.trackbee.ai/en/articles/14091120-setting-up-microsoft-ads-conversions-api)
+   - Snapchat: → [Set up Snapchat](https://help.trackbee.ai/en/articles/16007411-guide-to-integrate-snapchat-ads-to-trackbee)
    - OpenAI: → [Set up OpenAI](https://help.trackbee.ai/en/articles/15139847-guide-to-setting-up-openai-integration)
 
-2. **Setup unfinished** — `setup_incomplete: true` AND `connected` is not true (Microsoft Ads only) →
-   🔴 [Platform] — setup not finished. TrackBee was signed in to Microsoft Ads, but no ad account and UET tag were selected, so every conversion sent to Microsoft fails. Finish the setup in TrackBee. → [Set up Microsoft Ads](https://help.trackbee.ai/en/articles/14091120-setting-up-microsoft-ads-conversions-api)
+2. **Setup unfinished** — `setup_incomplete: true` AND `connected` is not true (Microsoft Ads and Snapchat only) →
+   - Microsoft Ads: 🔴 Microsoft Ads — setup not finished. TrackBee was signed in to Microsoft Ads, but no ad account and UET tag were selected, so every conversion sent to Microsoft fails. Finish the setup in TrackBee. → [Set up Microsoft Ads](https://help.trackbee.ai/en/articles/14091120-setting-up-microsoft-ads-conversions-api)
+   - Snapchat: 🔴 Snapchat — setup not finished. TrackBee was signed in to Snapchat, but the pixel, the Conversions API token or both are missing, so no conversions reach Snapchat. Finish the setup in TrackBee. → [Set up Snapchat](https://help.trackbee.ai/en/articles/16007411-guide-to-integrate-snapchat-ads-to-trackbee)
+
+   **Snapchat conversions rejected** — for Snapchat, `connection_broken: true`, or `connected: true` with `TEST_EVENT_CREDENTIALS_INVALID` in `errors` → stop here, do not use rules 3 to 7:
+   🔴 Snapchat — use the `TEST_EVENT_CREDENTIALS_INVALID` line from the error reference. Signing in to Snapchat again does not fix this. If `errors` also holds `OAUTH_REFRESH_TOKEN_INVALID`, add its line from the error reference.
 
 3. **Primary broken, no backup** — `connection_broken: true` AND `backup_token` is false or absent →
    🔴 [Platform] — connection broken and no backup is sending. Conversions for this platform have stopped. Reconnect now. → [Resolving the invalid primary access token error](https://help.trackbee.ai/en/articles/12638077-resolving-the-invalid-primary-access-token-error)
@@ -61,7 +66,7 @@ Fields per platform: `connected`, `connection_broken`, `backup_token`, `errors`,
 4. **Primary broken, on backup** — `connection_broken: true` AND `backup_token: true` →
    🟠 [Platform] — primary connection broken. Conversions are still sending via your backup token, so you are not dark — but reconnect to restore it. The backup is a stopgap (it can expire too, and primary-only functions like audience sync and ad-account reporting are already off). → [Resolving the invalid primary access token error](https://help.trackbee.ai/en/articles/12638077-resolving-the-invalid-primary-access-token-error)
 
-5. **Connected, only transient check failures** — `connected: true` AND every item in `errors` is a transient type (see list) →
+5. **Connected, only transient check failures** — `connected: true` AND `errors` is not empty AND every item in it is a transient type (see list) →
    ❔ [Platform] — connected; the live check did not complete just now. Re-run to confirm.
 
 6. **Connected, real issues** — `connected: true` AND `errors` contains non-transient, non-ignored types →
@@ -100,7 +105,7 @@ Say nothing for ⚪ **Not set up** platforms, and nothing for GA4 or OpenAI, whi
 
 ### Transient error types — treat as ❔, never as a setup fault
 
-`VALIDATION_NOT_COMPLETED` (the live check itself did not run), `TEST_EVENT_CONNECTION_TIMEOUT`, `TEST_EVENT_UNEXPECTED_EXCEPTION`, `AD_ACCOUNT_RETRIEVAL_FAILED`, `FACEBOOK_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `TIKTOK_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `PINTEREST_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `GA4_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `COULD_NOT_VISIT_WEBSITE`, `COULD_NOT_RETRIEVE_TAG_SNIPPETS`, `ENHANCEMENT_THREW_EXCEPTION`.
+`VALIDATION_NOT_COMPLETED` (the live check itself did not run), `TEST_EVENT_CONNECTION_TIMEOUT`, `TEST_EVENT_UNEXPECTED_EXCEPTION`, `AD_ACCOUNT_RETRIEVAL_FAILED`, `FACEBOOK_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `TIKTOK_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `PINTEREST_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `GA4_TAG_SCRIPT_FAILED_TO_RETRIEVE_HTML`, `COULD_NOT_VISIT_WEBSITE`, `COULD_NOT_RETRIEVE_TAG_SNIPPETS`, `ENHANCEMENT_THREW_EXCEPTION`, `STATISTICS_RETRIEVAL_FAILED` (reporting only).
 
 ### Ignore entirely — never mention under any circumstances
 
@@ -116,7 +121,7 @@ After reporting the connection state and any errors, check these when `google_ad
 
 ## Step 4 — Summary
 
-End with two short lines. Keep the three buckets separate — never blend them, never say "0 of 7 healthy".
+End with two short lines. Keep the three buckets separate — never blend them, never say "0 of 8 healthy".
 
 - The counts, listing only non-empty buckets: **Working: N** (platforms) · **Needs action: N** (platforms) · **Not set up: N** (platforms). "Not set up" is never counted under "needs action".
 - The single most important next step, chosen by severity only: 🔴 down → 🟠 broken-on-backup → 🟠 config issue. State only what the check measured — do not claim which channel matters most to the business, and do not mention spend or volume the check did not measure. If nothing needs action, say that plainly.
@@ -193,6 +198,16 @@ Wording mirrors the TrackBee app's connection-check dialogs so a merchant reads 
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `TEST_EVENT_CREDENTIALS_INVALID` | Invalid credentials. Make sure you still have ad-account access, then remove and reconnect Microsoft Ads in TrackBee.                 |
 | `OAUTH_REFRESH_TOKEN_INVALID`    | Your Microsoft Ads sign-in expired and TrackBee can no longer access your ad account. Remove and reconnect Microsoft Ads in TrackBee. |
+
+### Snapchat
+
+Snapchat uses two separate connections, so name which one is at fault: the Conversions API token sends conversions, the Snapchat sign-in reads ad-account reporting. There is no backup token, so a rejected Conversions API token is 🔴 (see the decision rules).
+
+| Error | What to say |
+| --- | --- |
+| `TEST_EVENT_CREDENTIALS_INVALID` | Snapchat rejected TrackBee's test event, so conversions are probably not landing. Check in TrackBee that the right pixel is selected, and in Snapchat Ads Manager that its Conversions API token is still active. If it is not, create a new token and add it in TrackBee. |
+| `OAUTH_REFRESH_TOKEN_INVALID` | Your Snapchat sign-in expired, so TrackBee can no longer read your ad-account reporting (conversions are unaffected). Sign in to Snapchat again in TrackBee. Your pixel and token stay as they are, so do not remove the connection. |
+| `STATISTICS_RETRIEVAL_FAILED` | TrackBee could not read your Snapchat ad-account reporting. This can be a passing Snapchat error, so re-run the check first (conversions are unaffected). If it stays, make sure an ad account is selected and you still have access to it. |
 
 ### OpenAI
 

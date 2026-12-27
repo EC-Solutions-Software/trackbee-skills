@@ -1,0 +1,160 @@
+{
+  "title": "Ad performance",
+  "connections": "setup",
+  "sections": [
+    {
+      "title": "Store revenue and ad spend",
+      "note": "Revenue is order revenue after discounts, without tax and shipping. Ad spend is TrackBee's total for the store.",
+      "type": "figures",
+      "notes_from": ["ads_campaigns"],
+      "answer": "overview",
+      "compare": { "answer": "overview_previous", "label": "the 7 days before", "notes_from": ["ads_gap_previous"] },
+      "fields": [
+        { "path": "overview.total_revenue", "label": "Revenue", "format": "cents" },
+        { "path": "overview.total_orders", "label": "Orders", "format": "count" },
+        { "path": "overview.ad_account_spend", "gap": "ad_spend", "label": "Ad spend", "format": "cents" },
+        { "path": "overview.marketing_efficiency_ratio", "gap": "ad_spend", "over": "overview.ad_account_spend", "zero": "No ad spend", "label": "Marketing efficiency ratio", "format": "ratio" },
+        { "path": "overview.customer_acquisition_cost", "gap": "ad_spend", "over": "overview.total_new_customer_orders", "zero": "No new customer orders", "label": "Customer acquisition cost", "format": "cents" }
+      ]
+    },
+    {
+      "title": "ROAS and CPA by campaign",
+      "note": "Platform columns are each platform's own claim. Last click is TrackBee's attribution. Platform conversions are each platform's own count: Meta purchases, Google Ads conversions, TikTok completed payments, Pinterest checkouts. Platform CPA is cost per conversion, last click CPA cost per order. Select a column header to sort.",
+      "type": "table",
+      "answer": "ads_campaigns",
+      "unassigned": "performance_untagged_credit",
+      "rows": "performance.campaign",
+      "top": { "noun": "campaign", "by": "spend" },
+      "fields": [
+        { "path": "platform", "label": "Platform", "format": "platform" },
+        { "path": "name", "label": "Campaign", "format": "text" },
+        { "path": "spend", "gap": "spend_reason", "reason": "untagged_reason", "label": "Spend", "format": "money" },
+        { "path": "claimed.orders", "gap": "spend_reason", "reason": "untagged_reason", "label": "Platform conversions", "format": "count" },
+        { "path": "claimed.revenue", "gap": "spend_reason", "reason": "untagged_reason", "label": "Platform revenue", "format": "money" },
+        { "path": "ratios.claimed_roas", "gap": "spend_reason", "over": "spend", "zero": "No spend", "reason": "untagged_reason", "label": "Platform ROAS", "format": "ratio", "plan": true },
+        { "path": "ratios.claimed_cpa", "gap": "spend_reason", "over": "claimed.orders", "zero": "No conversions", "reason": "untagged_reason", "label": "Platform CPA", "format": "money", "plan": true },
+        { "path": "ratios.models.last_touch.roas", "gap": "spend_reason", "over": "spend", "zero": "No spend", "reason": "untagged_reason", "label": "ROAS, last click", "format": "ratio", "plan": true },
+        { "path": "ratios.models.last_touch.cpa", "gap": "spend_reason", "over": "models.last_touch.orders", "zero": "No orders", "reason": "untagged_reason", "label": "CPA, last click", "format": "money", "plan": true }
+      ]
+    },
+    {
+      "title": "Meta campaigns, as Meta reports them",
+      "type": "table",
+      "optional": true,
+      "answer": "meta_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "effective_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "purchase_roas", "over": "spend", "zero": "No spend", "label": "Purchase return on ad spend", "format": "ratio" },
+        { "path": "purchases", "label": "Purchases", "format": "count" },
+        { "path": "cost_per_purchase", "over": "purchases", "zero": "No purchases", "label": "Cost per purchase", "format": "ad_money" },
+        { "path": "ctr", "over": "impressions", "zero": "No impressions", "label": "Click-through rate", "format": "percent" },
+        { "path": "cpm", "over": "impressions", "zero": "No impressions", "label": "Cost per thousand impressions", "format": "ad_money" },
+        { "path": "frequency", "over": "reach", "zero": "No reach", "label": "Frequency", "format": "ratio" }
+      ]
+    },
+    {
+      "title": "Google Ads campaigns, as Google reports them",
+      "note": "Purchase conversions are the ones Google counts as primary, by click date. TrackBee returns no ROAS or CPA in this table.",
+      "type": "table",
+      "optional": true,
+      "answer": "google_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "campaign_type", "label": "Type", "format": "text" },
+        { "path": "campaign_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "purchase_conversions", "label": "Purchase conversions", "format": "count" },
+        { "path": "purchase_conversions_value", "label": "Purchase conversion value", "format": "ad_money" },
+        { "path": "impressions", "label": "Impressions", "format": "count" },
+        { "path": "clicks", "label": "Clicks", "format": "count" },
+        { "path": "average_cpc", "over": "clicks", "zero": "No clicks", "label": "Average cost per click", "format": "ad_money" }
+      ]
+    },
+    {
+      "title": "TikTok campaigns, as TikTok reports them",
+      "note": "TikTok orders are completed payments.",
+      "type": "table",
+      "optional": true,
+      "answer": "tiktok_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend", "store_spend": "spend_in_store_currency" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "campaign_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "orders", "label": "Completed payments", "format": "count" },
+        { "path": "order_value", "label": "Completed payment value", "format": "ad_money" },
+        { "path": "roas", "over": "spend", "zero": "No spend", "label": "ROAS", "format": "ratio" },
+        { "path": "cost_per_order", "over": "orders", "zero": "No completed payments", "label": "Cost per completed payment", "format": "ad_money" },
+        { "path": "impressions", "label": "Impressions", "format": "count" },
+        { "path": "clicks", "label": "Clicks", "format": "count" }
+      ]
+    },
+    {
+      "title": "Pinterest campaigns, as Pinterest reports them",
+      "note": "Pinterest checkouts count purchases.",
+      "type": "table",
+      "optional": true,
+      "answer": "pinterest_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend", "store_spend": "spend_in_store_currency" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "campaign_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "checkouts", "label": "Checkouts", "format": "count" },
+        { "path": "checkout_value", "label": "Checkout value", "format": "ad_money" },
+        { "path": "roas", "over": "spend", "zero": "No spend", "label": "ROAS", "format": "ratio" },
+        { "path": "cost_per_checkout", "over": "checkouts", "zero": "No checkouts", "label": "Cost per checkout", "format": "ad_money" },
+        { "path": "impressions", "label": "Impressions", "format": "count" },
+        { "path": "clicks", "label": "Clicks", "format": "count" }
+      ]
+    },
+    {
+      "title": "Snapchat campaigns, as Snapchat reports them",
+      "note": "Purchases use a 28-day swipe-up and 1-day view window.",
+      "type": "table",
+      "optional": true,
+      "answer": "snapchat_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend", "store_spend": "spend_in_store_currency" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "campaign_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "purchases", "label": "Purchases", "format": "count" },
+        { "path": "purchase_value", "label": "Purchase value", "format": "ad_money" },
+        { "path": "roas", "over": "spend", "zero": "No spend", "label": "ROAS", "format": "ratio" },
+        { "path": "cost_per_purchase", "over": "purchases", "zero": "No purchases", "label": "Cost per purchase", "format": "ad_money" },
+        { "path": "impressions", "label": "Impressions", "format": "count" },
+        { "path": "swipes", "label": "Swipes", "format": "count" }
+      ]
+    },
+    {
+      "title": "Microsoft Ads campaigns, as Microsoft reports them",
+      "note": "Conversions can include actions other than purchases.",
+      "type": "table",
+      "optional": true,
+      "answer": "microsoft_campaigns",
+      "rows": "campaigns",
+      "top": { "noun": "campaign", "by": "spend", "store_spend": "spend_in_store_currency" },
+      "fields": [
+        { "path": "campaign_name", "label": "Campaign", "format": "text" },
+        { "path": "campaign_status", "label": "Status", "format": "text" },
+        { "path": "spend", "label": "Spend", "format": "ad_money" },
+        { "path": "conversions", "label": "Conversions", "format": "count" },
+        { "path": "revenue", "label": "Conversion value", "format": "ad_money" },
+        { "path": "roas", "over": "spend", "zero": "No spend", "label": "ROAS", "format": "ratio" },
+        { "path": "cost_per_conversion", "over": "conversions", "zero": "No conversions", "label": "Cost per conversion", "format": "ad_money" },
+        { "path": "impressions", "label": "Impressions", "format": "count" },
+        { "path": "clicks", "label": "Clicks", "format": "count" }
+      ]
+    }
+  ]
+}
